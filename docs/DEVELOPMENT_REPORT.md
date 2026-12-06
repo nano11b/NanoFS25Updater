@@ -43,3 +43,9 @@ The server is reachable over HTTP. A valid feed checksum indicates a match with 
 
 Future improvements include independent signatures for mod manifests, more isolated server-profile controls, provider support for HTTPS, and a larger Windows compatibility test matrix.
 
+
+## Impulse101 live follow-up for 1.0.1
+
+The installed app synchronized a clean, isolated profile against the live server. It installed and verified 97 mod ZIPs through individual public download routes. A deliberate same-version checksum mismatch was detected. The desktop synchronization restored the exact original bytes and verified the backup, and the comparison refresh fix shipped in 1.0.1. Steam launched FS25 with the isolated profile, and a subsequent installed CLI check verified all 100 entries, including three DLCs, with zero bytes pending.
+
+FS25 opened the multiplayer browser using the test profile. The final server join was skipped at the operator's request. The temporary Steam launch options and per-game Steam Cloud setting were restored. No ordinary save files or mods showed a write during the test. Steam refreshed its own Auto-Cloud marker files in the default savegame directories.
