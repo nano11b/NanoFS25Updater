@@ -1,0 +1,1 @@
+<Project Sdk="Microsoft.NET.Sdk"><ItemGroup><ProjectReference Include="../NanoFS25Updater.Core/NanoFS25Updater.Core.csproj" /></ItemGroup></Project>

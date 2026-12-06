@@ -1,0 +1,18 @@
+# Troubleshooting
+
+| Symptom | Action |
+| --- | --- |
+| Game installation not found | Browse to the folder containing FarmingSimulator2025.exe. Use Steam or your store client for editions that require a platform launch. Store installations protected by Windows may need manual launch. |
+| gameSettings.xml missing | Launch FS25 once and close it. Select the user-data profile from Settings. Redirected or OneDrive Documents may be elsewhere. |
+| Mods folder unavailable | Reconnect storage, check folder permissions, or choose the underlying directory if a symbolic link is refused. An active but unavailable override needs correction. |
+| Additional profiles detected | Select the exact user-data folder or gameSettings.xml that FS25 uses. Configure custom profile launch options in your game platform if applicable. |
+| Stats fail or server appears unavailable | Confirm the server origin, read-only feed code, hosting status, and network reachability. |
+| Checksum differs with the same version | Use the exact server ZIP. If it keeps failing, ask the administrator to verify the public ZIP and current active manifest agree. |
+| Update stalls or needs a full pack | Check both storage locations for free space. Pause or cancel if needed. The real HTTP host did not grant ranges in the development probe, so resuming can restart a transfer. |
+| Platform DLC appears in Mod Manager | Install or enable the appropriate licensed DLC through your platform. Run FS25 once after installation so its local log records the DLC version and hash. |
+| Game still reports missing mods | Check that FS25 and the updater use the same profile. Check the mod version, local game version, DLC, and server browser filters. |
+| Need to reverse a replacement | Close the game, open Backups, select a ZIP and choose Restore. |
+| Need help from the admin | Export diagnostics from Help and Support. Review the support file before sharing. |
+
+CLI exits with 0 for completed checks with verified requirements or successful utility commands, 2 for incomplete verification or changed requirements, 1 for operational failures, 64 for invalid options and 130 for cancellation.
+

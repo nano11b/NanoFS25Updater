@@ -1,0 +1,96 @@
+<Window x:Class="NanoFS25Updater.App.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:NanoFS25Updater.App"
+        Title="Nano's Easy Updater for FS25 Servers" Width="1230" Height="835" MinWidth="540" MinHeight="375" UseLayoutRounding="True"
+        WindowStartupLocation="CenterScreen" Icon="/Assets/updater.ico" FontFamily="Segoe UI" FontSize="14"
+        Background="{DynamicResource Canvas}" Foreground="{DynamicResource Ink}">
+    <Window.Resources><local:EqualConverter x:Key="Equal"/></Window.Resources>
+    <Grid>
+        <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+        <Border Background="#142A20">
+            <Border.Style><Style TargetType="Border"><Setter Property="Width" Value="208"/>
+                <Style.Triggers><DataTrigger Binding="{Binding SidebarExpanded}" Value="False"><Setter Property="Width" Value="64"/></DataTrigger></Style.Triggers>
+            </Style></Border.Style>
+            <DockPanel LastChildFill="True" Margin="10,19,10,16">
+                <StackPanel DockPanel.Dock="Top">
+                    <StackPanel Orientation="Horizontal" Margin="2,0,0,17" ClipToBounds="True">
+                        <Image Source="/Assets/updater.ico" Width="38" Height="38" Margin="0,0,9,0"/>
+                        <StackPanel VerticalAlignment="Center" Visibility="{Binding SidebarExpanded, Converter={StaticResource Visible}}">
+                            <TextBlock Text="Nano’s FS25" Foreground="#F0F6EF" FontSize="17" FontWeight="SemiBold"/>
+                            <TextBlock Text="Server Updater" Foreground="#BBD1BD" FontSize="12"/>
+                        </StackPanel>
+                    </StackPanel>
+                    <Button Content="☰" Style="{StaticResource NavButton}" ToolTip="Toggle navigation" AutomationProperties.Name="Toggle navigation"
+                            Command="{Binding ToggleSidebarCommand}" Margin="0,0,0,10"/>
+                </StackPanel>
+                <Border DockPanel.Dock="Bottom" Margin="0,10,0,0" Padding="8,10,4,0" BorderThickness="0,1,0,0" BorderBrush="#3A5242"
+                        Visibility="{Binding SidebarExpanded, Converter={StaticResource Visible}}">
+                    <StackPanel><TextBlock Text="SEVEN LABS" Foreground="#E8BE69" FontSize="11" FontWeight="SemiBold"/>
+                        <TextBlock Text="{Binding VersionLabel}" Foreground="#BBD1BD" FontSize="12" Margin="0,4,0,0"/>
+                    </StackPanel>
+                </Border>
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <ItemsControl ItemsSource="{Binding NavigationItems}">
+                        <ItemsControl.ItemTemplate><DataTemplate>
+                            <Button Command="{Binding DataContext.NavigateCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                    CommandParameter="{Binding Name}" ToolTip="{Binding Name}" AutomationProperties.Name="{Binding Name}">
+                                <Button.Style><Style TargetType="Button" BasedOn="{StaticResource NavButton}">
+                                    <Style.Triggers><DataTrigger Value="True"><DataTrigger.Binding>
+                                        <MultiBinding Converter="{StaticResource Equal}">
+                                            <Binding Path="Name"/><Binding Path="DataContext.Page" RelativeSource="{RelativeSource AncestorType=Window}"/>
+                                        </MultiBinding>
+                                    </DataTrigger.Binding><Setter Property="Background" Value="#355343"/><Setter Property="Foreground" Value="#F6E3AE"/></DataTrigger></Style.Triggers>
+                                </Style></Button.Style>
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="{Binding Icon}" FontFamily="Segoe MDL2 Assets" Width="22" VerticalAlignment="Center"
+                                               Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
+                                    <TextBlock Text="{Binding Name}" Margin="4,0,0,0"
+                                               Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                               Visibility="{Binding DataContext.SidebarExpanded, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource Visible}}"/>
+                                </StackPanel>
+                            </Button>
+                        </DataTemplate></ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
+            </DockPanel>
+        </Border>
+        <Grid Grid.Column="1">
+            <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+            <Border Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1" Padding="24,15">
+                <DockPanel>
+                    <Border DockPanel.Dock="Right" Background="{DynamicResource StatusBrush}" Padding="11,6" CornerRadius="12" Margin="8,0,0,0">
+                        <StackPanel Orientation="Horizontal"><Ellipse Fill="{DynamicResource Accent}" Height="7" Width="7" Margin="0,0,7,0"/>
+                            <TextBlock Text="{Binding Readiness}" Foreground="{DynamicResource Accent}" FontSize="12" FontWeight="SemiBold" AutomationProperties.LiveSetting="Polite"/>
+                        </StackPanel>
+                    </Border>
+                    <TextBlock Text="{Binding Page}" FontSize="22" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                </DockPanel>
+            </Border>
+            <ContentControl Grid.Row="1" Content="{Binding}" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
+                <ContentControl.Style><Style TargetType="ContentControl">
+                    <Setter Property="ContentTemplate" Value="{StaticResource DashboardPage}"/>
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding Page}" Value="Server"><Setter Property="ContentTemplate" Value="{StaticResource ServerPage}"/></DataTrigger>
+                        <DataTrigger Binding="{Binding Page}" Value="Mod Manager"><Setter Property="ContentTemplate" Value="{StaticResource ModsPage}"/></DataTrigger>
+                        <DataTrigger Binding="{Binding Page}" Value="Downloads"><Setter Property="ContentTemplate" Value="{StaticResource DownloadsPage}"/></DataTrigger>
+                        <DataTrigger Binding="{Binding Page}" Value="Backups"><Setter Property="ContentTemplate" Value="{StaticResource BackupsPage}"/></DataTrigger>
+                        <DataTrigger Binding="{Binding Page}" Value="Activity"><Setter Property="ContentTemplate" Value="{StaticResource ActivityPage}"/></DataTrigger>
+                        <DataTrigger Binding="{Binding Page}" Value="Settings"><Setter Property="ContentTemplate" Value="{StaticResource SettingsPage}"/></DataTrigger>
+                        <DataTrigger Binding="{Binding Page}" Value="Help and Support"><Setter Property="ContentTemplate" Value="{StaticResource HelpPage}"/></DataTrigger>
+                        <DataTrigger Binding="{Binding Page}" Value="About"><Setter Property="ContentTemplate" Value="{StaticResource AboutPage}"/></DataTrigger>
+                        <DataTrigger Binding="{Binding Page}" Value="Setup"><Setter Property="ContentTemplate" Value="{StaticResource SetupPage}"/></DataTrigger>
+                    </Style.Triggers>
+                </Style></ContentControl.Style>
+            </ContentControl>
+            <Border Grid.Row="2" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0"
+                    Padding="24,8">
+                <DockPanel>
+                    <Button DockPanel.Dock="Right" Margin="10,0,0,0" Content="Cancel" Command="{Binding CancelCommand}"
+                            Visibility="{Binding Busy, Converter={StaticResource Visible}}"/>
+                    <TextBlock Style="{StaticResource Subtle}" Text="{Binding Message}" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite"/>
+                </DockPanel>
+            </Border>
+        </Grid>
+    </Grid>
+</Window>

@@ -1,0 +1,13 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/NanoFS25Updater.App/NanoFS25Updater.App.csproj" />
+    <Project Path="src/NanoFS25Updater.Cli/NanoFS25Updater.Cli.csproj" />
+    <Project Path="src/NanoFS25Updater.Core/NanoFS25Updater.Core.csproj" />
+    <Project Path="src/NanoFS25Updater.Infrastructure/NanoFS25Updater.Infrastructure.csproj" />
+    <Project Path="src/NanoFS25Updater.ServerProviders/NanoFS25Updater.ServerProviders.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/NanoFS25Updater.IntegrationTests/NanoFS25Updater.IntegrationTests.csproj" />
+    <Project Path="tests/NanoFS25Updater.UnitTests/NanoFS25Updater.UnitTests.csproj" />
+  </Folder>
+</Solution>

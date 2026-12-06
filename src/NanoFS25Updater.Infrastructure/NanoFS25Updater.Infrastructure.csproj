@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup><ProjectReference Include="../NanoFS25Updater.Core/NanoFS25Updater.Core.csproj" />
+  <ProjectReference Include="../NanoFS25Updater.ServerProviders/NanoFS25Updater.ServerProviders.csproj" />
+  <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="10.0.9" />
+  <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="10.0.9" /></ItemGroup>
+</Project>

@@ -1,0 +1,4 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><OutputType>Exe</OutputType><AssemblyName>nanofs25updater</AssemblyName></PropertyGroup>
+  <ItemGroup><ProjectReference Include="../NanoFS25Updater.Infrastructure/NanoFS25Updater.Infrastructure.csproj" /></ItemGroup>
+</Project>

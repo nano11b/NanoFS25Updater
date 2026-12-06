@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Server game="Farming Simulator 25" version="1.25.1.0" mapOverviewFilename="placeholder.png" mapSize="2048" mapName="Sample Plains" name="Fixture Farm" dayTime="43200">
+  <Slots capacity="8" numUsed="1"><Player isUsed="true" isAdmin="false" uptime="100">Fixture player</Player></Slots>
+  <Mods>
+    <Mod name="pdlc_sample" author="Example" version="1.0.0.0" hash="ddddeeeeffff00001111222233334444">Store DLC</Mod>
+    <Mod name="FS25_Fixture" author="Example" version="1.1.0.0" hash="00001111222233334444555566667777">Fixture equipment</Mod>
+  </Mods>
+  <Farmlands/><Fields/><Vehicles/><ExtraField/>
+</Server>

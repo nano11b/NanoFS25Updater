@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType><TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF><UseWindowsForms>true</UseWindowsForms><ImplicitUsings>disable</ImplicitUsings>
+    <AssemblyName>NanoFS25Updater.App</AssemblyName>
+    <ApplicationIcon>../../assets/updater.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../NanoFS25Updater.Infrastructure/NanoFS25Updater.Infrastructure.csproj" />
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.0" />
+    <Resource Include="../../assets/updater.ico" Link="Assets/updater.ico" />
+    <Resource Include="../../assets/fallback.jpg" Link="Assets/fallback.jpg" Condition="Exists('../../assets/fallback.jpg')" />
+  </ItemGroup>
+</Project>

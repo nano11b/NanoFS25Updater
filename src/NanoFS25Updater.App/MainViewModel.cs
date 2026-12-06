@@ -1,0 +1,423 @@
+using System;
+using System.Collections.Generic;
+using System.Collections.ObjectModel;
+using System.ComponentModel;
+using System.IO;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using System.Windows;
+using System.Windows.Data;
+using System.Windows.Media;
+using System.Windows.Threading;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using NanoFS25Updater.Core;
+using NanoFS25Updater.Infrastructure;
+
+namespace NanoFS25Updater.App;
+
+public sealed record Navigation(string Name, string Icon);
+public sealed record LocationRow(string Name, string Value, string Target);
+public sealed record DownloadRow(string Name, string Stage, string Transfer, string Speed, string Eta, double Progress);
+
+public sealed partial class MainViewModel : ObservableObject
+{
+    private readonly AppState _state;
+    private readonly GameDiscovery _discovery;
+    private readonly UpdaterServices _updater;
+    private readonly ActivityLog _log;
+    private readonly ApplicationUpdates _updates;
+    private AppSettings _settings = new();
+    private GameInstallation? _game;
+    private GameProfile? _profile;
+    private SyncPlan? _plan;
+    private ServerSnapshot? _snapshot;
+    private ServerSnapshot? _previous;
+    private CancellationTokenSource? _work;
+    private DateTimeOffset _nextFull, _nextStatus, _nextMap;
+    private bool _polling, _syncing, _paused, _failed, _syncFailed;
+    private int _networkFailures;
+    private readonly ObservableCollection<ModComparison> _mods = [];
+    private readonly Dictionary<string, TransferProgress> _transfers = new(StringComparer.OrdinalIgnoreCase);
+    private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromSeconds(4) };
+
+    public MainViewModel(AppState state, GameDiscovery discovery, UpdaterServices updater, ActivityLog log, ApplicationUpdates updates)
+    {
+        _state = state;
+        _discovery = discovery;
+        _updater = updater;
+        _log = log;
+        _updates = updates;
+        Mods = CollectionViewSource.GetDefaultView(_mods);
+        Mods.Filter = item => item is ModComparison row && Matches(row);
+        _timer.Tick += async (_, _) => await PollAsync();
+    }
+
+    public event Action<string, string>? Notify;
+    public event Action? TrayChanged, ExitRequested;
+    public bool CanHide => _settings.Tray && _settings.MinimizeToTray;
+    public bool TrayEnabled => _settings.Tray;
+    public string VersionLabel => $"Version {ApplicationUpdates.CurrentVersion}";
+    public string PublisherVersion => $"Seven Labs · {VersionLabel}";
+    public string? EnteredCode { private get; set; }
+    public IReadOnlyList<Navigation> NavigationItems { get; } =
+    [
+        new("Dashboard", "\uE80F"), new("Server", "\uE968"), new("Mod Manager", "\uE8A9"),
+        new("Downloads", "\uE896"), new("Backups", "\uE8B7"), new("Activity", "\uE823"),
+        new("Settings", "\uE713"), new("Help and Support", "\uE897"), new("About", "\uE946")
+    ];
+    public string[] Filters { get; } = ["All mods", "Missing", "Updates", "Verified", "Corrupted", "Personal", "No longer required", "Unverified and DLC"];
+    public ICollectionView Mods { get; }
+    public ObservableCollection<DownloadRow> Transfers { get; } = [];
+    public ObservableCollection<BackupRecord> Backups { get; } = [];
+    public ObservableCollection<ActivityLog.Event> Activity { get; } = [];
+    public ObservableCollection<LocationRow> Locations { get; } = [];
+    public ObservableCollection<ModComparison> Attention { get; } = [];
+
+    [ObservableProperty] private string page = "Dashboard";
+    [ObservableProperty] private bool sidebarExpanded = true;
+    [ObservableProperty] private bool busy;
+    [ObservableProperty] private string message = "Checking your FS25 installation…";
+    [ObservableProperty] private string readiness = "Configuration required";
+    [ObservableProperty] private string connection = "Unchecked";
+    [ObservableProperty] private string serverName = "Impulse101 - NYC";
+    [ObservableProperty] private string mapName = "Waiting for server";
+    [ObservableProperty] private string players = "—";
+    [ObservableProperty] private string gameVersion = "—";
+    [ObservableProperty] private string inGameTime = "—";
+    [ObservableProperty] private string lastCheck = "Never";
+    [ObservableProperty] private string lastSync = "Never";
+    [ObservableProperty] private string required = "—";
+    [ObservableProperty] private string verified = "—";
+    [ObservableProperty] private string missing = "—";
+    [ObservableProperty] private string outdated = "—";
+    [ObservableProperty] private string pendingSize = "Unknown";
+    [ObservableProperty] private string localGame = "Detecting FS25";
+    [ObservableProperty] private string localMods = "Select your FS25 profile";
+    [ObservableProperty] private string localHealth = "Unchecked";
+    [ObservableProperty] private string changeSummary = "Check for updates to compare your local mods.";
+    [ObservableProperty] private string mapStatus = "Preview unavailable";
+    [ObservableProperty] private ImageSource? mapImage;
+    [ObservableProperty] private string transferSummary = "No downloads running";
+    [ObservableProperty] private double totalProgress;
+    [ObservableProperty] private bool indeterminate;
+    [ObservableProperty] private int transferRevision;
+    [ObservableProperty] private string search = "";
+    [ObservableProperty] private string filter = "All mods";
+    [ObservableProperty] private ModComparison? selectedMod;
+    [ObservableProperty] private BackupRecord? selectedBackup;
+    [ObservableProperty] private string serverCapability = "Check the server to discover public download routes.";
+
+    public string Transport => _settings.Server.BaseUrl.Scheme == "https" ? "HTTPS with certificate validation"
+        : "Unencrypted HTTP · checksums confirm compatibility only";
+
+    public async Task InitializeAsync()
+    {
+        _log.Write("startup", "Updater started.");
+        try
+        {
+            _settings = await _state.LoadAsync();
+            LoadSettings();
+            await DetectAsync(false);
+            await LoadCachedMapAsync(CancellationToken.None);
+            await LoadHistoryAsync();
+            _previous = await ReadPreviousManifestAsync();
+            if (!_settings.SetupComplete) { Navigate("Setup"); Message = "Follow setup to locate FS25 and connect to your server."; }
+            else if (_settings.AutoCheck && HasCode()) await CheckAsync();
+            if (_settings.Release is { AutoCheck: true, Manifest: not null }) await CheckApplicationUpdateAsync(false);
+        }
+        catch (Exception error) { Fail(error, "Could not initialize the updater."); }
+        _timer.Start();
+    }
+
+    public async Task WaitForIdleAsync()
+    {
+        _timer.Stop();
+        _work?.Cancel();
+        while (Busy) await Task.Delay(100);
+    }
+
+    public void Stop() { _timer.Stop(); _work?.Cancel(); }
+
+    [RelayCommand] private void Navigate(string? next)
+    {
+        if (string.IsNullOrWhiteSpace(next)) return;
+        Page = next;
+        if (next == "Setup") { WizardStep = 0; SetWizard(); }
+        if (next == "Activity") RefreshActivity();
+        if (next == "Backups" && !Busy) _ = LoadBackupsAsync();
+    }
+
+    [RelayCommand] private void ToggleSidebar() => SidebarExpanded = !SidebarExpanded;
+    [RelayCommand] private Task CheckAsync() => CheckInternalAsync(false);
+    [RelayCommand] private Task VerifyAsync() => CheckInternalAsync(true);
+
+    private Task CheckInternalAsync(bool force) => RunAsync(async token =>
+    {
+        if (!HasCode())
+        {
+            Connection = "Code required";
+            Message = "Enter the server feed access code in Settings.";
+            return;
+        }
+        Connection = "Checking";
+        Message = "Checking the dedicated server…";
+        var server = _updater.Server(_settings);
+        var snapshot = await server.GetSnapshotAsync(token);
+        SetSnapshot(snapshot, true);
+        Schedule();
+        await SaveManifestAsync(snapshot, token);
+        if (_profile is { Error: null, ModsDirectory: not null })
+        {
+            Message = "Comparing installed ZIP files…";
+            var plan = await Task.Run(() => CreateSync().CompareSnapshotAsync(snapshot, token, force), token);
+            SetPlan(plan);
+            Message = plan.Ready ? "The active mod list is verified."
+                : !snapshot.ManifestAvailable ? "The server returned an incomplete active list."
+                : $"{plan.Mods.Count(m => m.NeedsDownload)} archives need synchronization.";
+        }
+        else Message = _profile?.Error ?? "Select an FS25 profile in Settings.";
+        _log.Write("check", "Server status and local comparison refreshed.");
+        await RefreshMapAsync(server, token);
+    }, serverWork: true);
+
+    [RelayCommand] private Task CheckServerAsync() => RunAsync(async token =>
+    {
+        Connection = "Checking";
+        var server = _updater.Server(_settings);
+        SetSnapshot(await server.GetSnapshotAsync(token), false);
+        var catalogTask = server.GetDownloadsAsync(token);
+        var careerTask = server.GetSavegameSummaryAsync(token);
+        var vehiclesTask = server.GetSavegameSummaryAsync(token, SavegameSection.Vehicles);
+        var economyTask = server.GetSavegameSummaryAsync(token, SavegameSection.Economy);
+        await Task.WhenAll(catalogTask, careerTask, vehiclesTask, economyTask);
+        var catalog = await catalogTask;
+        var optional = await careerTask;
+        ServerCapability = $"{catalog.Individuals.Count} public ZIP links · "
+            + (catalog.Pack is null ? "No full pack configured" : "Full pack fallback configured");
+        if (optional?.MapTitle is { Length: > 0 } title) ServerCapability += $" · Savegame map {title}";
+        if ((await vehiclesTask)?.VehicleCount is { } vehicles) ServerCapability += $" · {vehicles} savegame vehicles";
+        if ((await economyTask)?.EconomyEntries is { } entries) ServerCapability += $" · {entries} economy entries";
+        Message = "Server status refreshed.";
+        await RefreshMapAsync(server, token);
+    }, serverWork: true);
+
+    private void SetSnapshot(ServerSnapshot snapshot, bool compare)
+    {
+        _snapshot = snapshot;
+        _networkFailures = 0;
+        Connection = "Feed responding";
+        ServerName = snapshot.Name;
+        MapName = snapshot.Map ?? "Map unavailable";
+        Players = snapshot.Players is { } count ? $"{count} / {snapshot.Slots?.ToString() ?? "?"}" : "Unavailable";
+        GameVersion = snapshot.Version ?? "Unavailable";
+        LastCheck = snapshot.CheckedAt.LocalDateTime.ToString("g");
+        if (double.TryParse(snapshot.DayTime, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture,
+            out var time) && time is >= 0 and < 86_400_000) InGameTime = TimeSpan.FromMilliseconds(time).ToString(@"hh\:mm");
+        else InGameTime = snapshot.DayTime ?? "Unavailable";
+        if (!compare || !snapshot.ManifestAvailable) return;
+        if (_previous is { } previous && previous.Fingerprint != snapshot.Fingerprint)
+        {
+            var before = previous.Mods.ToDictionary(m => m.Id, StringComparer.OrdinalIgnoreCase);
+            var now = snapshot.Mods.ToDictionary(m => m.Id, StringComparer.OrdinalIgnoreCase);
+            ChangeSummary = $"{now.Keys.Count(key => !before.ContainsKey(key))} added · "
+                + $"{now.Values.Count(m => before.TryGetValue(m.Id, out var old) && (old.ServerHash != m.ServerHash || old.Version != m.Version))} updated · "
+                + $"{before.Keys.Count(key => !now.ContainsKey(key))} removed";
+            SendNotification("Server mod updates detected", ChangeSummary);
+            _log.Write("manifest", ChangeSummary);
+        }
+        _previous = snapshot;
+    }
+
+    private void ClearPlan()
+    {
+        _plan = null;
+        SelectedMod = null;
+        _mods.Clear();
+        Attention.Clear();
+        Required = Verified = Missing = Outdated = "—";
+        PendingSize = "Unknown";
+        ChangeSummary = "Check for updates to compare your local mods.";
+    }
+
+    private void SetPlan(SyncPlan plan)
+    {
+        _plan = plan;
+        _mods.Clear();
+        foreach (var row in plan.Mods) _mods.Add(row);
+        Attention.Clear();
+        foreach (var row in plan.Mods.Where(m => m.NeedsDownload || m.Status is ModStatus.PlatformDlc or ModStatus.UnableToVerify).Take(4))
+            Attention.Add(row);
+        Required = plan.Server.ManifestAvailable ? plan.Required.ToString() : "—";
+        Verified = plan.Compatible.ToString();
+        Missing = plan.Mods.Count(m => m.Status == ModStatus.Missing).ToString();
+        Outdated = plan.Mods.Count(m => m.Remote is { IsDlc: false } && m.Status is not (ModStatus.Missing or ModStatus.UpToDate or ModStatus.UnableToVerify)).ToString();
+        PendingSize = Bytes(plan.PendingBytes);
+        if (!ChangeSummary.EndsWith(" removed", StringComparison.Ordinal))
+            ChangeSummary = $"{plan.Mods.Count(m => m.NeedsDownload)} ZIP files need attention.";
+        SetReadiness();
+    }
+
+    private void SetReadiness()
+    {
+        Readiness = _syncing && Busy ? "Synchronization in progress" : GameDiscovery.IsRunning() ? "Game running"
+            : _game is null || _profile is not { Error: null, ModsDirectory: not null } || Connection == "Code required" ? "Configuration required"
+            : Connection == "Check failed" ? "Server unreachable"
+            : _syncFailed ? "Synchronization failed"
+            : _plan is null || !_plan.Server.ManifestAvailable || _snapshot?.Fingerprint != _plan.Server.Fingerprint ? "Verification incomplete"
+            : _plan.Ready && Connection == "Feed responding" ? "Ready to play"
+            : _plan.Mods.Any(m => m.NeedsDownload) ? "Updates required" : "Verification incomplete";
+    }
+
+    private async Task RunAsync(Func<CancellationToken, Task> action, bool serverWork = false)
+    {
+        if (Busy) return;
+        using var work = new CancellationTokenSource();
+        Busy = true;
+        _work = work;
+        _failed = false;
+        SetReadiness();
+        try { await action(work.Token); }
+        catch (OperationCanceledException)
+        {
+            if (Connection == "Checking") Connection = "Unchecked";
+            Message = _paused ? "Downloads paused. Resume can reuse validated partial transfers." : "Operation cancelled.";
+            if (_syncing)
+            {
+                TransferSummary = Message;
+                SetStoppedTransfers(_paused ? "Paused" : "Cancelled");
+            }
+        }
+        catch (Exception error)
+        {
+            if (serverWork && Connection == "Checking")
+            {
+                Connection = "Check failed";
+                _networkFailures++;
+                _nextFull = _nextStatus = DateTimeOffset.UtcNow.AddSeconds(Math.Min(900, 45 * (1 << Math.Min(4, _networkFailures - 1))));
+            }
+            _failed = true;
+            Fail(error, _syncing ? "Synchronization failed." : "The operation could not finish.");
+            if (_syncing)
+            {
+                _syncFailed = true;
+                SetStoppedTransfers("Failed");
+                SendNotification("Synchronization failed", Message);
+            }
+        }
+        finally { Busy = false; _work = null; SetReadiness(); }
+    }
+
+    private void Fail(Exception error, string fallback)
+    {
+        Message = error switch
+        {
+            UpdaterException => error.Message,
+            System.Xml.XmlException => "A configuration or server response contains malformed XML.",
+            IOException => fallback + " Check the connection, local folder access, and free space.",
+            UnauthorizedAccessException => "Windows denied access to a required file or directory.",
+            _ => fallback + $" ({error.GetType().Name})"
+        };
+        var method = error.TargetSite;
+        var source = method is null ? "" : $" at {method.DeclaringType?.Name}.{method.Name}";
+        _log.Write("error", $"{error.GetType().Name}{source} · {Message}");
+    }
+
+    private async Task PollAsync()
+    {
+        SetReadiness();
+        if (_polling || Busy || !_settings.AutoCheck || Page == "Setup" || !_settings.SetupComplete || !HasCode()) return;
+        _polling = true;
+        try
+        {
+            var now = DateTimeOffset.UtcNow;
+            if (now >= _nextFull)
+            {
+                await CheckAsync();
+                if (_settings.AutoSync && !_failed && !GameDiscovery.IsRunning() && _plan?.Mods.Any(m => m.NeedsDownload) == true)
+                    await SyncAsync();
+            }
+            else if (Page == "Dashboard" && now >= _nextStatus)
+            {
+                await RunAsync(async token =>
+                {
+                    Connection = "Checking";
+                    var server = _updater.Server(_settings);
+                    SetSnapshot(await server.GetSnapshotAsync(token), false);
+                    _nextStatus = now.AddSeconds(_settings.Server.StatsSeconds);
+                    await RefreshMapAsync(server, token);
+                }, serverWork: true);
+            }
+        }
+        catch (Exception ex) { Fail(ex, "Automatic check failed."); }
+        finally { _polling = false; }
+    }
+
+    private void Schedule()
+    {
+        _nextStatus = DateTimeOffset.UtcNow.AddSeconds(_settings.Server.StatsSeconds);
+        _nextFull = DateTimeOffset.UtcNow.AddSeconds(_settings.Server.ManifestSeconds);
+    }
+
+    partial void OnSearchChanged(string value) => Mods.Refresh();
+    partial void OnFilterChanged(string value) => Mods.Refresh();
+
+    private bool Matches(ModComparison row) => (string.IsNullOrWhiteSpace(Search) || row.Name.Contains(Search, StringComparison.OrdinalIgnoreCase)
+        || row.FileName.Contains(Search, StringComparison.OrdinalIgnoreCase)) && (Filter switch
+        {
+            "Missing" => row.Status == ModStatus.Missing,
+            "Updates" => row.Status is ModStatus.Outdated or ModStatus.ChecksumMismatch or ModStatus.VersionMismatch,
+            "Verified" => row.Status == ModStatus.UpToDate,
+            "Corrupted" => row.Status is ModStatus.Corrupted or ModStatus.InvalidArchive,
+            "Personal" => row.Status == ModStatus.Personal,
+            "No longer required" => row.Status == ModStatus.NoLongerRequired,
+            "Unverified and DLC" => row.Status is ModStatus.UnableToVerify or ModStatus.PlatformDlc,
+            _ => true
+        });
+
+    private string ManifestCache
+    {
+        get
+        {
+            var origin = _settings.Server.BaseUrl.GetLeftPart(UriPartial.Authority);
+            var bytes = System.Text.Encoding.UTF8.GetBytes(_settings.Server.Id + "\n" + origin);
+            var key = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(bytes))[..24];
+            return Path.Combine(_state.DirectoryPath, "manifests", key + ".json");
+        }
+    }
+
+    private async Task<ServerSnapshot?> ReadPreviousManifestAsync()
+    {
+        try { return await JsonFile.ReadAsync<ServerSnapshot>(ManifestCache); }
+        catch (Exception ex) when (ex is IOException or System.Text.Json.JsonException or UpdaterException)
+        { _log.Write("manifest", "The saved manifest could not be read."); return null; }
+    }
+
+    private async Task SaveManifestAsync(ServerSnapshot snapshot, CancellationToken token)
+    {
+        if (!snapshot.ManifestAvailable) return;
+        try { await JsonFile.WriteAsync(ManifestCache, snapshot, token); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or UpdaterException)
+        { _log.Write("manifest", "The server manifest could not be cached."); }
+    }
+
+    private Synchronizer CreateSync()
+    {
+        if (_profile is not { ModsDirectory: { } folder, Error: null }) throw new UpdaterException(_profile?.Error ?? "Select the active FS25 mods folder.");
+        return _updater.Sync(_settings, folder, _game, _profile);
+    }
+    private bool HasCode() => _state.ReadCode(_settings.Server) is not null;
+    private void SendNotification(string title, string text) { if (_settings.Notifications) Notify?.Invoke(title, text); }
+    private static bool Confirm(string message, string title) => MessageBox.Show(Application.Current.MainWindow,
+        message, title, MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes;
+    private static string? Empty(string? text) => string.IsNullOrWhiteSpace(text) ? null : text.Trim();
+    private static string Bytes(long? amount) => amount switch
+    {
+        >= 1L << 30 => $"{amount.Value / (double)(1L << 30):0.0} GiB",
+        >= 1L << 20 => $"{amount.Value / (double)(1L << 20):0.0} MiB",
+        >= 1L << 10 => $"{amount.Value / 1024.0:0.0} KiB",
+        { } bytes => $"{bytes} B",
+        _ => "Unknown"
+    };
+}
