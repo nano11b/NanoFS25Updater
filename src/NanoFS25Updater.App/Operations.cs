@@ -209,7 +209,7 @@ public sealed partial class MainViewModel
         if (dialog.ShowDialog() != true) return;
         await RunAsync(async token =>
         {
-            await Task.Run(() => _log.Export(dialog.FileName, _profile, HasCode(), Connection), token);
+            await Task.Run(() => _log.Export(dialog.FileName, _profile, HasFeedAccess(), Connection), token);
             Message = "Support archive exported.";
         });
     }

@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace NanoFS25Updater.Core;
 
@@ -7,10 +8,14 @@ public sealed record ServerProfile
 {
     public string Id { get; init; } = "impulse101";
     public string DisplayName { get; init; } = "Impulse101 - NYC";
-    public Uri BaseUrl { get; init; } = new("http://89.117.78.76:8200");
+    private static readonly Uri ImpulseModOrigin = new("http://89.117.78.76:8200");
+    private static readonly Uri ImpulsePublicFeed = new("https://impulse101.cc/api/fs25/");
+    private const string DirectStatsPath = "/feed/dedicated-server-stats.xml";
+    private const string DirectMapPath = "/feed/dedicated-server-stats-map.jpg";
+    public Uri BaseUrl { get; init; } = ImpulseModOrigin;
     public string Provider { get; init; } = "giants";
-    public string StatsPath { get; init; } = "/feed/dedicated-server-stats.xml";
-    public string MapPath { get; init; } = "/feed/dedicated-server-stats-map.jpg";
+    public string StatsPath { get; init; } = DirectStatsPath;
+    public string MapPath { get; init; } = DirectMapPath;
     public string SavePath { get; init; } = "/feed/dedicated-server-savegame.html";
     public string ListingPath { get; init; } = "/mods.html";
     public string PackPath { get; init; } = "/all_mods_download";
@@ -20,6 +25,12 @@ public sealed record ServerProfile
     public int StatsSeconds { get; init; } = 60;
     public int MapSeconds { get; init; } = 300;
     public int ManifestSeconds { get; init; } = 900;
+    [JsonIgnore]
+    public Uri? CommunityFeed =>
+        Id == "impulse101" && string.Equals(Provider, "giants", StringComparison.OrdinalIgnoreCase)
+        && BaseUrl == ImpulseModOrigin && StatsPath == DirectStatsPath && MapPath == DirectMapPath
+            ? ImpulsePublicFeed : null;
+
     public Uri Endpoint(string path, params (string Key, string Value)[] query)
     {
         if (BaseUrl.Scheme is not ("http" or "https") || !string.IsNullOrEmpty(BaseUrl.UserInfo)

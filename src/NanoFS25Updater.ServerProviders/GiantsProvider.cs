@@ -15,7 +15,9 @@ public sealed partial class GiantsProvider(ServerProfile profile, ServerHttp htt
         : feedCode;
     public async Task<ServerSnapshot> GetSnapshotAsync(CancellationToken token)
     {
-        var bytes = await http.ReadAsync(profile.Endpoint(profile.StatsPath, ("code", Code)), 4 * 1024 * 1024, token);
+        var endpoint = profile.CommunityFeed is { } relay ? new Uri(relay, "stats.php")
+            : profile.Endpoint(profile.StatsPath, ("code", Code));
+        var bytes = await http.ReadAsync(endpoint, 4 * 1024 * 1024, token);
         return Parse(bytes, profile.DisplayName, profile.UseGiantsArchiveHash);
     }
 
@@ -94,10 +96,12 @@ public sealed partial class GiantsProvider(ServerProfile profile, ServerHttp htt
     }
 
     public Task<byte[]> GetMapAsync(CancellationToken token) =>
-        http.ReadAsync(profile.Endpoint(profile.MapPath, ("code", Code), ("quality", "60"), ("size", "512")), 4 * 1024 * 1024, token);
+        http.ReadAsync(profile.CommunityFeed is { } relay ? new Uri(relay, "map.php")
+            : profile.Endpoint(profile.MapPath, ("code", Code), ("quality", "60"), ("size", "512")), 4 * 1024 * 1024, token);
 
     public async Task<SavegameSummary?> GetSavegameSummaryAsync(CancellationToken token, SavegameSection section = SavegameSection.Career)
     {
+        if (profile.CommunityFeed is not null) return null;
         try
         {
             var name = section switch

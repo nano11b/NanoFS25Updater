@@ -98,7 +98,7 @@ try
             if (profile.ModsDirectory is { } mods && profile.Error is null)
                 profile = GameDiscovery.InspectMods(profile.Directory, profile.SettingsFile, mods, profile.Override, true);
             var connectivity = "No server response verified";
-            var configured = state.ReadCode(settings.Server) is not null;
+            var configured = state.HasFeedAccess(settings.Server);
             if (configured)
             {
                 try { await updater.Server(settings).GetSnapshotAsync(token); connectivity = "Server status feed responded"; }

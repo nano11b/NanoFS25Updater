@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.2
+
+- Connects the built-in Impulse 101 server profile to a credential-free HTTPS manifest and map API.
+- Preserves direct authenticated feeds for custom GIANTS servers.
+
 ## 1.0.1
 
 - Fixed the desktop comparison refresh after checking or synchronizing a populated mods folder.

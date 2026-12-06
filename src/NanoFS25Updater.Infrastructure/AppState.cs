@@ -45,8 +45,11 @@ public sealed class AppState
         return Path.Combine(DirectoryPath, "credentials", Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(identity))) + ".dat");
     }
 
+    public bool HasFeedAccess(ServerProfile profile) => profile.CommunityFeed is not null || ReadCode(profile) is not null;
+
     public string? ReadCode(ServerProfile profile)
     {
+        if (profile.CommunityFeed is not null) return null;
         if (Environment.GetEnvironmentVariable(CodeVariable) is { Length: > 0 } provisioned) return provisioned.Trim();
         if (!OperatingSystem.IsWindows()) return null;
         var file = CodePath(profile);

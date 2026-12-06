@@ -207,6 +207,36 @@ public sealed class UpdaterTests : IDisposable
         Assert.Equal(ModStatus.PlatformDlc, old.Mods[0].Status);
     }
 
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("old-code-must-never-be-sent")]
+    public async Task DefaultCommunityProfileFetchesTheHttpsFeedWithoutCredentials(string? code)
+    {
+        var profile = new ServerProfile();
+        var handler = new RecordingRelay();
+        using var client = new HttpClient(handler);
+        var provider = new GiantsProvider(profile, new ServerHttp(client), code);
+        Assert.True((await provider.GetSnapshotAsync(Token)).ManifestAvailable);
+        await provider.GetMapAsync(Token);
+        Assert.Null(await provider.GetSavegameSummaryAsync(Token));
+        Assert.Equal(new[] { "https://impulse101.cc/api/fs25/stats.php", "https://impulse101.cc/api/fs25/map.php" }, handler.Requests);
+        Assert.Null((profile with { BaseUrl = new Uri("https://fixture.test") }).CommunityFeed);
+    }
+
+    private sealed class RecordingRelay : HttpMessageHandler
+    {
+        public List<string> Requests { get; } = [];
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            Requests.Add(request.RequestUri!.AbsoluteUri);
+            return Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.OK)
+            {
+                Content = new StringContent("<Server game='Farming Simulator 25'><Mods/></Server>")
+            });
+        }
+    }
+
     [Fact]
     public void ConfigEditAndRestorePreserveOtherSettings()
     {

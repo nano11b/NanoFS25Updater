@@ -109,7 +109,8 @@ public sealed partial class MainViewModel : ObservableObject
     [ObservableProperty] private BackupRecord? selectedBackup;
     [ObservableProperty] private string serverCapability = "Check the server to discover public download routes.";
 
-    public string Transport => _settings.Server.BaseUrl.Scheme == "https" ? "HTTPS with certificate validation"
+    public string Transport => _settings.Server.CommunityFeed is not null ? "Server status over HTTPS · mod downloads over HTTP"
+        : _settings.Server.BaseUrl.Scheme == "https" ? "HTTPS with certificate validation"
         : "Unencrypted HTTP · checksums confirm compatibility only";
 
     public async Task InitializeAsync()
@@ -124,7 +125,7 @@ public sealed partial class MainViewModel : ObservableObject
             await LoadHistoryAsync();
             _previous = await ReadPreviousManifestAsync();
             if (!_settings.SetupComplete) { Navigate("Setup"); Message = "Follow setup to locate FS25 and connect to your server."; }
-            else if (_settings.AutoCheck && HasCode()) await CheckAsync();
+            else if (_settings.AutoCheck && HasFeedAccess()) await CheckAsync();
             if (_settings.Release is { AutoCheck: true, Manifest: not null }) await CheckApplicationUpdateAsync(false);
         }
         catch (Exception error) { Fail(error, "Could not initialize the updater."); }
@@ -155,7 +156,7 @@ public sealed partial class MainViewModel : ObservableObject
 
     private Task CheckInternalAsync(bool force) => RunAsync(async token =>
     {
-        if (!HasCode())
+        if (!HasFeedAccess())
         {
             Connection = "Code required";
             Message = "Enter the server feed access code in Settings.";
@@ -327,7 +328,7 @@ public sealed partial class MainViewModel : ObservableObject
     private async Task PollAsync()
     {
         SetReadiness();
-        if (_polling || Busy || !_settings.AutoCheck || Page == "Setup" || !_settings.SetupComplete || !HasCode()) return;
+        if (_polling || Busy || !_settings.AutoCheck || Page == "Setup" || !_settings.SetupComplete || !HasFeedAccess()) return;
         _polling = true;
         try
         {
@@ -407,7 +408,7 @@ public sealed partial class MainViewModel : ObservableObject
         if (_profile is not { ModsDirectory: { } folder, Error: null }) throw new UpdaterException(_profile?.Error ?? "Select the active FS25 mods folder.");
         return _updater.Sync(_settings, folder, _game, _profile);
     }
-    private bool HasCode() => _state.ReadCode(_settings.Server) is not null;
+    private bool HasFeedAccess() => _state.HasFeedAccess(_settings.Server);
     private void SendNotification(string title, string text) { if (_settings.Notifications) Notify?.Invoke(title, text); }
     private static bool Confirm(string message, string title) => MessageBox.Show(Application.Current.MainWindow,
         message, title, MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes;

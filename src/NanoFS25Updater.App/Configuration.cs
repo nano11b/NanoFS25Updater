@@ -48,6 +48,9 @@ public sealed partial class MainViewModel
     public string WizardPosition => $"Step {WizardStep + 1} of 7";
     public Visibility WizardGame => WizardStep == 1 ? Visibility.Visible : Visibility.Collapsed;
     public Visibility WizardProfile => WizardStep == 2 ? Visibility.Visible : Visibility.Collapsed;
+    public Visibility CodeInputVisibility => Uri.TryCreate(ServerAddress.Trim(), UriKind.Absolute, out var address) &&
+        (_settings.Server with { BaseUrl = address }).CommunityFeed is not null ? Visibility.Collapsed : Visibility.Visible;
+    partial void OnServerAddressChanged(string value) => OnPropertyChanged(nameof(CodeInputVisibility));
     public Visibility WizardConnect => WizardStep == 3 ? Visibility.Visible : Visibility.Collapsed;
     public Visibility WizardSync => WizardStep is 4 or 5 or 6 ? Visibility.Visible : Visibility.Collapsed;
     public Visibility WizardLaunch => WizardStep == 6 ? Visibility.Visible : Visibility.Collapsed;
@@ -80,7 +83,7 @@ public sealed partial class MainViewModel
         Startup = key?.GetValue("NanoFS25Updater") is string;
         ApplyTheme();
         TrayChanged?.Invoke();
-        CredentialStatus = HasCode() ? "Feed access configured" : "Feed code required";
+        RefreshFeedStatus();
         OnPropertyChanged(nameof(Transport));
     }
 
@@ -219,7 +222,8 @@ public sealed partial class MainViewModel
             Download = new(Number(Concurrency, 1, 6, "Parallel downloads"), Number(Bandwidth, 0, 1024 * 1024, "Bandwidth limit"), CachePack),
             Release = new(release, ReleaseChannel, AppUpdateAuto)
         };
-        if (EnteredCode is { Length: > 0 } code) { _state.SaveCode(server, code); EnteredCode = null; }
+        if (server.CommunityFeed is null && EnteredCode is { Length: > 0 } code) _state.SaveCode(server, code);
+        EnteredCode = null;
         await _state.SaveAsync(settings, token);
         if (_settings.GameProfile != settings.GameProfile || _settings.Server.BaseUrl != settings.Server.BaseUrl)
         {
@@ -229,7 +233,7 @@ public sealed partial class MainViewModel
         using var key = Registry.CurrentUser.CreateSubKey(RunKey);
         if (Startup) key.SetValue("NanoFS25Updater", $"\"{Environment.ProcessPath}\"");
         else key.DeleteValue("NanoFS25Updater", false);
-        CredentialStatus = HasCode() ? "Feed access configured" : "Feed code required";
+        RefreshFeedStatus();
         TrayChanged?.Invoke();
         OnPropertyChanged(nameof(Transport));
         Schedule();
@@ -241,7 +245,7 @@ public sealed partial class MainViewModel
         EnteredCode = null;
         ClearPlan();
         Connection = "Unchecked";
-        CredentialStatus = HasCode() ? "Feed code supplied by environment" : "Feed code required";
+        RefreshFeedStatus();
         Message = "Locally saved feed code cleared.";
         return Task.CompletedTask;
     });
@@ -261,7 +265,7 @@ public sealed partial class MainViewModel
                 break;
             case 3:
                 await SaveAsync();
-                if (_failed || !HasCode()) { if (!_failed) Message = "Enter the code supplied by your server administrator."; return; }
+                if (_failed || !HasFeedAccess()) { if (!_failed) Message = "Enter the code supplied by your server administrator."; return; }
                 await CheckAsync();
                 if (Connection != "Feed responding" || _plan?.Server.ManifestAvailable != true) return;
                 break;
@@ -303,13 +307,22 @@ public sealed partial class MainViewModel
             0 => ("Get your farm ready", "Find your game, connect to the dedicated server, and install the exact mod ZIPs it uses.", "Get started"),
             1 => ("Locate Farming Simulator 25", "Check the detected installation or choose the folder containing FarmingSimulator2025.exe.", "Confirm game"),
             2 => ("Locate the active mods folder", "Select the FS25 profile you use to play. The updater reads gameSettings.xml to find its mods directory.", "Confirm profile"),
-            3 => ("Connect to the server", "Enter the feed access code supplied by your server administrator. Windows encrypts it for your account.", "Connect and check"),
+            3 => ("Connect to the server", _settings.Server.CommunityFeed is null
+                ? "Enter the feed access code supplied by your server administrator. Windows encrypts it for your account."
+                : "Impulse 101 provides its server list publicly. Connect to check which mods you need.", "Connect and check"),
             4 => ("Review required mods", "Check which archives need attention. If individual ZIPs are unavailable, the full pack may be larger than the missing files.", "Continue to sync"),
             5 => ("Synchronize server mods", "The updater verifies the archives and backs up files before replacing them.", "Synchronize now"),
             _ => (_plan?.Ready == true ? "Ready to play" : "Review readiness", "In Multiplayer → Join Game, find your server. Required DLC must be installed through your game platform.", "Finish setup")
         };
         foreach (var name in new[] { nameof(WizardPosition), nameof(WizardGame), nameof(WizardProfile), nameof(WizardConnect), nameof(WizardSync),
             nameof(WizardLaunch), nameof(WizardBack) }) OnPropertyChanged(name);
+    }
+
+    private void RefreshFeedStatus()
+    {
+        CredentialStatus = _settings.Server.CommunityFeed is not null ? "Public community feed available"
+            : HasFeedAccess() ? "Feed access configured" : "Feed code required";
+        OnPropertyChanged(nameof(CodeInputVisibility));
     }
 
     partial void OnThemeChanged(string value) => ApplyTheme();
