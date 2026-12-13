@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.1.0
+
+- Compared multi-part mod versions by numeric segments, treating omitted trailing parts as zero.
+- Treated a matching archive checksum as up to date even when the version text is formatted differently.
+- Read the installed game version from the executable version resource and warned when it differs from the server version.
+- Classified Xbox and Microsoft Store install locations and noted when those editions should be started from their platform client.
+- Retried transient server reads, and showed the last successful manifest when the server cannot be reached. Synchronization still requires a live server response.
+- Recovered from unreadable settings by keeping the invalid file and loading safe defaults.
+- Kept generated child paths inside the selected directory.
+- Defaulted new installations to the dark theme. Saved theme choices are unchanged.
+- Added GitHub Actions build and test jobs, plus issue and pull request templates.
+
 ## 1.0.2
 
 - Connects the built-in Impulse 101 server profile to a credential-free HTTPS manifest and map API.

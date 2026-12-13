@@ -2,7 +2,7 @@
 
 The initial profile selects **Impulse101 - NYC** using the configured GPortal origin. The feed code is separate. It is stored with Windows DPAPI for the current user after entry in the desktop app, or can be supplied per process with `NANOFS25_FEED_CODE`. Distribute the read-only feed code through a private channel. A distributable installer cannot keep a bundled credential private.
 
-The app and CLI read `settings.json` from the app-data folder. The CLI's `--profile` takes a separate non-secret JSON file:
+The app and CLI read `settings.json` from the app-data folder. New installations use the dark theme until a theme is saved. The CLI's `--profile` takes a separate non-secret JSON file:
 
 ```json
 {

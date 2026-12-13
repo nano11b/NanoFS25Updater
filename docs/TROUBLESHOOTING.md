@@ -3,6 +3,9 @@
 | Symptom | Action |
 | --- | --- |
 | Game installation not found | Browse to the folder containing FarmingSimulator2025.exe. Use Steam or your store client for editions that require a platform launch. Store installations protected by Windows may need manual launch. |
+| Installed game version differs | The dashboard compares the executable version resource with the version reported by the server. Update the game through its own launcher or platform client. The updater does not install game patches. |
+| Server unreachable | The updater retries a temporary server failure. If the server stays unreachable, it shows the last successful check when one is saved. Reconnect and check again before synchronizing. |
+| Settings could not be read | An unreadable `settings.json` is copied to `settings.json.invalid` and defaults are loaded. Review the saved file if a previous preference is missing. |
 | gameSettings.xml missing | Launch FS25 once and close it. Select the user-data profile from Settings. Redirected or OneDrive Documents may be elsewhere. |
 | Mods folder unavailable | Reconnect storage, check folder permissions, or choose the underlying directory if a symbolic link is refused. An active but unavailable override needs correction. |
 | Additional profiles detected | Select the exact user-data folder or gameSettings.xml that FS25 uses. Configure custom profile launch options in your game platform if applicable. |
