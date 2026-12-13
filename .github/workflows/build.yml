@@ -1,0 +1,34 @@
+name: Build and test
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+      - name: Build CLI
+        run: dotnet build src/NanoFS25Updater.Cli/NanoFS25Updater.Cli.csproj -c Release --nologo
+      - name: Compile desktop app
+        run: dotnet build src/NanoFS25Updater.App/NanoFS25Updater.App.csproj -c Release --nologo
+      - name: Unit tests
+        run: dotnet test tests/NanoFS25Updater.UnitTests/NanoFS25Updater.UnitTests.csproj -c Release --nologo
+      - name: Integration tests
+        run: dotnet test tests/NanoFS25Updater.IntegrationTests/NanoFS25Updater.IntegrationTests.csproj -c Release --nologo
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+      - name: Build solution
+        run: dotnet build NanoFS25Updater.slnx -c Release --nologo
+      - name: Test solution
+        run: dotnet test NanoFS25Updater.slnx -c Release --no-build --nologo

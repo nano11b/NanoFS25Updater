@@ -7,7 +7,13 @@
 5. Review the required ZIPs. Choose **Synchronize Server Mods** with FS25 closed. Downloads may be large if the server requires the full pack.
 6. Review the readiness badge and the Mod Manager. Install any **Platform DLC** entries using your edition’s storefront. Launch FS25 and search for the server in **Multiplayer → Join Game**.
 
-Settings can validate folder access, set a bandwidth cap, configure refresh intervals, move the app to the notification area, and run setup again. Automatic installation, startup with Windows, and the tray are opt-in. Use **Backups** to restore a replaced or archived ZIP. Use **Help and Support** to export sanitized diagnostics.
+Settings can validate folder access, set a bandwidth cap, configure refresh intervals, move the app to the notification area, and run setup again. Automatic installation, startup with Windows, and the tray are opt-in. Automatic installation runs only after setup is complete, only when that option is enabled, and only after a live server check. New installations start with the dark theme. Light and system themes remain available, and a saved theme is kept.
+
+The dashboard shows the installed game version when the executable contains a version resource, and notes when that version differs from the version reported by the server. Xbox and Microsoft Store editions are labeled when their install path identifies them. If the game does not start from the updater, launch that edition from the Xbox app or Microsoft Store.
+
+If the server cannot be reached, the updater shows the last successful check and compares local files with that saved list. Synchronization stays unavailable until a live check succeeds.
+
+Use **Backups** to restore a replaced or archived ZIP. Use **Help and Support** to export sanitized diagnostics.
 
 Uninstallation preserves application settings, downloads, and backups. To clean them up, open **Settings → Open app data**, exit the updater, and copy important backups before deleting the updater’s app-data folder. This action removes the app’s settings, protected feed code, cache, and activity. Your active mod folder and savegames are outside that app-data folder unless you explicitly selected an overlapping directory.
 

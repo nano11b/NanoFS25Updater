@@ -4,7 +4,7 @@
 
 1. Run `./scripts/Build.ps1` for the build and tests.
 2. Install [Inno Setup](https://jrsoftware.org/inno-setup/downloads) and review its licensing for your use.
-3. Run `./scripts/Release.ps1`. It publishes WPF and CLI applications self-contained for win-x64 and produces an Inno installer, portable ZIP, and SHA256SUMS.txt in `artifacts/v1.0.0`.
+3. Run `./scripts/Release.ps1`. It publishes WPF and CLI applications self-contained for win-x64 and produces an Inno installer, portable ZIP, and SHA256SUMS.txt in `artifacts/v` plus the version from `Directory.Build.props`.
 4. Check installer setup and uninstaller in a clean Windows account or VM. Leave the normal app-data directory in place during upgrades so the DPAPI credential remains available to the same Windows user.
 
 For a public release, sign the app, CLI, and installer with a trusted Seven Labs Authenticode certificate. Supply the Windows SDK SignTool path and certificate thumbprint via `-SignTool` and `-CertificateThumbprint`. The release script timestamps signatures. Check the signatures before release. Windows SmartScreen can warn about an unsigned or low-reputation binary.

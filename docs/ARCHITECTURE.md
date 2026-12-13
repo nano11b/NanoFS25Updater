@@ -17,3 +17,7 @@ State defaults to `%LOCALAPPDATA%\Seven Labs\NanoFS25Updater`. Profile metadata,
 
 Core has no game-UI or Windows registry dependency. Platform discovery and launch are infrastructure concerns. GitHub or Seven Labs release distribution uses the signed manifest contract, independent of the dedicated-server provider.
 
+Installed game versions are read from the PE version resource of the detected executable. Mod versions are compared as dotted numeric segments, with missing trailing segments treated as zero. A matching published checksum marks an archive up to date. When the status feed cannot be reached, the last successful manifest can be shown for comparison. Installation still requires a fresh server response.
+
+Xbox installs are recognized under `XboxGames`. Microsoft Store installs are recognized under `WindowsApps` or `ModifiableWindowsApps` when those folders are readable. The updater does not download game binaries or apply platform updates.
+

@@ -8,6 +8,8 @@ The updater runs as the current Windows user. It requires write access only to t
 - Endpoint configuration rejects embedded credentials and mismatched origins. Mod transfers reject redirects. Public individual ZIPs must be under the configured server origin and its published mod directory.
 - XML input is size-limited with DTD processing disabled and no external resolver. Public ZIP metadata, expansion, inner payload CRC, version, checksums, path traversal, duplicates, and reparse points are checked. The outer pack is read as a container, and inner mod ZIPs are stored byte-for-byte. A valid mod can still include scripts that FS25 will run. Only sync from a server you trust.
 - User-provided code is protected at rest with Windows DPAPI. Logs and support archives intentionally omit raw server URLs, code values, local directory paths, player names and savegames. The code is not distributed in the packages.
+- Generated file paths stay inside the selected directory. Executable version data is read from the detected game file and is not executed.
+- Unreadable settings are preserved beside the settings file and replaced with defaults. Out-of-range stored intervals and download limits are restored to their defaults when settings are loaded.
 - No analytics or advertising are enabled. Optional automatic downloading, startup, and tray behavior are controlled by the user.
 
 ## Application updates

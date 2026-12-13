@@ -2,6 +2,8 @@
 
 Prerequisites are the .NET 10 SDK, Windows PowerShell or PowerShell 7, and Inno Setup 6 or 7 for packaging. Use an x64 Windows machine with a supported build. WPF development and shell integration require Windows.
 
+On Linux, compile the desktop project and run the unit and integration suites with the commands in the README. The WPF window, tray, registry discovery, and installer cannot be exercised there. GitHub Actions runs the Linux compile-and-test job and the Windows solution build and test job.
+
 ```powershell
 dotnet restore NanoFS25Updater.slnx
 ./scripts/Build.ps1

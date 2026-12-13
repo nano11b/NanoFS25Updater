@@ -15,7 +15,13 @@ public static partial class FileSafety
     public static string Child(string directory, string name)
     {
         if (!IsSimpleName(name)) throw new UpdaterException("An unsafe filename was rejected.");
-        return Path.Combine(Path.GetFullPath(directory), name);
+        var root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(directory));
+        var combined = Path.GetFullPath(Path.Combine(root, name));
+        var prefix = root + Path.DirectorySeparatorChar;
+        var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+        if (!combined.StartsWith(prefix, comparison) || Path.GetFileName(combined) != name)
+            throw new UpdaterException("An unsafe filename was rejected.");
+        return combined;
     }
     public static void RejectLinks(string path)
     {

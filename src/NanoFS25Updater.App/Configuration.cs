@@ -21,7 +21,7 @@ public sealed partial class MainViewModel
     [ObservableProperty] private string gameDirectory = "";
     [ObservableProperty] private string profilePath = "";
     [ObservableProperty] private string serverAddress = "";
-    [ObservableProperty] private string theme = "System";
+    [ObservableProperty] private string theme = "Dark";
     [ObservableProperty] private string releaseSource = "";
     [ObservableProperty] private string releaseChannel = "stable";
     [ObservableProperty] private string appUpdateStatus = "No application update checked";
@@ -109,7 +109,10 @@ public sealed partial class MainViewModel
         if (_profile?.ModsDirectory != detection.profile.ModsDirectory) ClearPlan();
         _game = detection.game;
         _profile = detection.profile;
-        LocalGame = _game is null ? "Farming Simulator 25 not detected" : $"{_game.Platform} · Farming Simulator 25";
+        LocalGame = _game is null ? "Farming Simulator 25 not detected"
+            : $"{_game.PlatformName} · Farming Simulator 25" + (_game.PlatformLaunchPreferred ? " · launch from the platform client if the game does not start" : "");
+        LocalGameVersion = _game?.Version ?? "Unavailable";
+        UpdateGameVersionNote();
         LocalMods = _profile.ModsDirectory ?? "Mods folder unavailable";
         LocalHealth = _profile.Error ?? $"{(_profile.Override ? "Custom override" : "Profile default")} · {Bytes(_profile.FreeBytes)} free · "
             + (_profile.Writable ? "Writable" : "Write access unchecked");
