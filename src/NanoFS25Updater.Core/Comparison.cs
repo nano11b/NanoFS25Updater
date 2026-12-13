@@ -32,13 +32,6 @@ public static class Comparison
         if (local is null) return ModStatus.Missing;
         if (local.Fault is { } fault) return fault;
         if (!local.Multiplayer) return ModStatus.VersionMismatch;
-        if (remote.Version is { Length: > 0 } expected && !string.Equals(local.Version, expected, StringComparison.OrdinalIgnoreCase))
-        {
-            return Version.TryParse(local.Version, out var installedVersion)
-                && Version.TryParse(expected, out var serverVersion) && installedVersion < serverVersion
-                ? ModStatus.Outdated : ModStatus.VersionMismatch;
-        }
-
         var hash = remote.Algorithm?.ToUpperInvariant() switch
         {
             "MD5" => local.Md5,
@@ -46,8 +39,18 @@ public static class Comparison
             "SHA256" or "SHA-256" => local.Sha256,
             _ => null
         };
-        if (hash is null || string.IsNullOrEmpty(remote.ServerHash)) return ModStatus.UnableToVerify;
-        return remote.ServerHash.Equals(hash, StringComparison.OrdinalIgnoreCase) ? ModStatus.UpToDate : ModStatus.ChecksumMismatch;
+        bool comparable = hash is not null && !string.IsNullOrEmpty(remote.ServerHash);
+        // Matching archive bytes are the server's published file, including its version metadata.
+        if (comparable && remote.ServerHash!.Equals(hash, StringComparison.OrdinalIgnoreCase)) return ModStatus.UpToDate;
+
+        bool versionsMatch = string.IsNullOrWhiteSpace(remote.Version) || ModVersions.Equivalent(local.Version, remote.Version);
+        if (!versionsMatch)
+        {
+            return ModVersions.TryCompare(local.Version, remote.Version, out var order) && order < 0
+                ? ModStatus.Outdated : ModStatus.VersionMismatch;
+        }
+        if (!comparable) return ModStatus.UnableToVerify;
+        return ModStatus.ChecksumMismatch;
     }
 }
 

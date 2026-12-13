@@ -49,8 +49,30 @@ public sealed class ServerHttp(HttpClient client)
 
     public async Task<byte[]> ReadAsync(Uri uri, int limit, CancellationToken token)
     {
+        for (int attempt = 0; ; attempt++)
+        {
+            token.ThrowIfCancellationRequested();
+            try { return await ReadOnceAsync(uri, limit, token); }
+            catch (TransientHttpException ex) when (attempt >= 2)
+            {
+                throw new UpdaterException(ex.Message);
+            }
+            catch (Exception ex) when (attempt < 2 && ex is IOException)
+            {
+                await Task.Delay(TimeSpan.FromMilliseconds(300 * (1 << attempt)), token);
+            }
+        }
+    }
+
+    private static bool IsTransient(Exception error) => error is IOException
+        || error is TransientHttpException;
+
+    private async Task<byte[]> ReadOnceAsync(Uri uri, int limit, CancellationToken token)
+    {
         using var request = new HttpRequestMessage(HttpMethod.Get, uri);
         using var response = await SendAsync(request, token);
+        if ((int)response.StatusCode is 408 or 429 or >= 500)
+            throw new TransientHttpException((int)response.StatusCode);
         if (response.StatusCode != HttpStatusCode.OK)
             throw new UpdaterException($"The server returned HTTP {(int)response.StatusCode}.");
         if (response.Content.Headers.ContentLength > limit)
@@ -72,4 +94,6 @@ public sealed class ServerHttp(HttpClient client)
         catch (OperationCanceledException) when (!token.IsCancellationRequested) { throw new IOException("The server response timed out."); }
         return buffer.ToArray();
     }
+
+    private sealed class TransientHttpException(int status) : IOException($"The server returned HTTP {status}.");
 }
