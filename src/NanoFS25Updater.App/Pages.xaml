@@ -85,26 +85,142 @@
 <DataTemplate x:Key="DownloadsPage"><DockPanel Margin="24,20,24,25"><StackPanel DockPanel.Dock="Top"><WrapPanel><Button Content="Pause" Command="{Binding PauseCommand}" Margin="0,0,8,7" /><Button Content="Resume or retry" Command="{Binding ResumeCommand}" Margin="0,0,8,7" Style="{StaticResource Primary}"/><Button Content="Cancel" Command="{Binding CancelCommand}" Margin="0,0,8,7" /><Button Content="Clear history" Command="{Binding ClearHistoryCommand}" Margin="0,0,8,7" /></WrapPanel><TextBlock Text="{Binding TransferSummary}" Style="{StaticResource Subtle}" Margin="0,4,0,8"/><ProgressBar Value="{Binding TotalProgress}" IsIndeterminate="{Binding Indeterminate}" Margin="0,0,0,12"/></StackPanel><DataGrid ItemsSource="{Binding Transfers}" AutomationProperties.Name="Download history"><DataGrid.Columns><DataGridTextColumn Header="Download" Binding="{Binding Name}" Width="2*"/><DataGridTextColumn Header="Stage" Binding="{Binding Stage}" Width="2*"/><DataGridTextColumn Header="Transferred" Binding="{Binding Transfer}" Width="130"/><DataGridTextColumn Header="Speed" Binding="{Binding Speed}" Width="100"/><DataGridTextColumn Header="ETA" Binding="{Binding Eta}" Width="80"/></DataGrid.Columns></DataGrid></DockPanel></DataTemplate>
 <DataTemplate x:Key="BackupsPage"><DockPanel Margin="24,20,24,25"><StackPanel DockPanel.Dock="Top"><WrapPanel><Button Content="Restore selected" Command="{Binding RestoreCommand}" Margin="0,0,8,7" Style="{StaticResource Primary}"/><Button Content="Refresh" Command="{Binding LoadBackupsCommand}" Margin="0,0,8,7" /></WrapPanel><TextBlock Text="Restoring a ZIP creates a backup of the file it replaces." Style="{StaticResource Subtle}" Margin="0,2,0,12"/></StackPanel><DataGrid ItemsSource="{Binding Backups}" SelectedItem="{Binding SelectedBackup}" AutomationProperties.Name="Mod backups"><DataGrid.Columns><DataGridTextColumn Header="Filename" Binding="{Binding FileName}" Width="3*"/><DataGridTextColumn Header="Reason" Binding="{Binding Reason}" Width="*"/><DataGridTextColumn Header="Created (UTC)" Binding="{Binding CreatedAt}" Width="200"/></DataGrid.Columns></DataGrid></DockPanel></DataTemplate>
 <DataTemplate x:Key="ActivityPage"><DockPanel Margin="24,20,24,25"><StackPanel DockPanel.Dock="Top"><WrapPanel><Button Content="Refresh activity" Command="{Binding RefreshActivityCommand}" Margin="0,0,8,7" /><Button Content="Export diagnostics" Command="{Binding ExportCommand}" Margin="0,0,8,7" /></WrapPanel></StackPanel><DataGrid ItemsSource="{Binding Activity}" AutomationProperties.Name="Updater activity log"><DataGrid.Columns><DataGridTextColumn Header="Time" Binding="{Binding Time}" Width="185"/><DataGridTextColumn Header="Event" Binding="{Binding Category}" Width="115"/><DataGridTextColumn Header="Details" Binding="{Binding Message}" Width="*"/></DataGrid.Columns></DataGrid></DockPanel></DataTemplate>
-<DataTemplate x:Key="SettingsPage"><ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"><StackPanel Margin="24,20,24,25">
-  <WrapPanel><Button Content="Save settings" Command="{Binding SaveCommand}" Margin="0,0,8,7" Style="{StaticResource Primary}"/><Button Content="Re-detect and validate" Command="{Binding RedetectCommand}" Margin="0,0,8,7" /><Button Content="Run setup" Command="{Binding NavigateCommand}" Margin="0,0,8,7" CommandParameter="Setup"/></WrapPanel>
-  <Border Style="{StaticResource Card}" Margin="0,0,0,12"><StackPanel><TextBlock Text="Game and mod locations" Style="{StaticResource Section}" Margin="0,0,0,10"/><StackPanel Margin="0,0,9,9"><TextBlock Text="Installation folder" Style="{StaticResource Subtle}" Margin="0,0,0,4"/><TextBox Text="{Binding GameDirectory, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Installation folder" /></StackPanel><StackPanel Margin="0,0,9,9"><TextBlock Text="User-data directory or settings file" Style="{StaticResource Subtle}" Margin="0,0,0,4"/><TextBox Text="{Binding ProfilePath, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="User-data directory or settings file" /></StackPanel><WrapPanel><Button Content="Browse game" Command="{Binding BrowseCommand}" Margin="0,0,8,7" CommandParameter="game"/><Button Content="Browse profile" Command="{Binding BrowseCommand}" Margin="0,0,8,7" CommandParameter="profile"/><Button Content="Select settings XML" Command="{Binding BrowseCommand}" Margin="0,0,8,7" CommandParameter="configuration"/></WrapPanel><ItemsControl ItemsSource="{Binding Locations}">
-      <ItemsControl.ItemTemplate><DataTemplate><Grid Margin="0,5">
-        <Grid.ColumnDefinitions><ColumnDefinition Width="150"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-        <TextBlock Text="{Binding Name}" Style="{StaticResource Subtle}" VerticalAlignment="Center"/>
-        <TextBlock Grid.Column="1" Text="{Binding Value}" FontSize="13" VerticalAlignment="Center"/>
-        <Button Grid.Column="2" Margin="7,0,0,0" Content="Open" MinHeight="27" Padding="9,4"
-           Command="{Binding DataContext.OpenLocationCommand,RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding Target}">
-           <Button.Style><Style TargetType="Button" BasedOn="{StaticResource Action}"><Style.Triggers>
-             <DataTrigger Binding="{Binding Target}" Value=""><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
-           </Style.Triggers></Style></Button.Style>
-        </Button>
-      </Grid></DataTemplate></ItemsControl.ItemTemplate>
-    </ItemsControl><WrapPanel><Button Content="Change active mods folder" Command="{Binding EditOverrideCommand}" Margin="0,0,8,7" CommandParameter="choose"/><Button Content="Use profile default" Command="{Binding EditOverrideCommand}" Margin="0,0,8,7" CommandParameter="default"/><Button Content="Restore game settings" Command="{Binding EditOverrideCommand}" Margin="0,0,8,7" CommandParameter="restore"/></WrapPanel></StackPanel></Border>
-  <Border Style="{StaticResource Card}" Margin="0,0,0,12"><StackPanel><TextBlock Text="Server and downloads" Style="{StaticResource Section}" Margin="0,0,0,10"/><StackPanel Margin="0,0,9,9"><TextBlock Text="Server base address" Style="{StaticResource Subtle}" Margin="0,0,0,4"/><TextBox Text="{Binding ServerAddress, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Server base address" /></StackPanel><TextBlock Text="{Binding Transport}" Style="{StaticResource Subtle}" /><StackPanel Margin="0,5,0,8"><TextBlock Text="Feed access code" Style="{StaticResource Subtle}" Visibility="{Binding CodeInputVisibility}" Margin="0,0,0,4"/>
-    <PasswordBox Visibility="{Binding CodeInputVisibility}" AutomationProperties.Name="Feed access code" ToolTip="Enter the access code supplied by your server administrator" MaxLength="256" MaxWidth="400" HorizontalAlignment="Left" Width="300"/>
-    <TextBlock Text="{Binding CredentialStatus}" Style="{StaticResource Subtle}" Margin="0,5,0,0"/><WrapPanel><Button Content="Clear saved code" Command="{Binding ClearCodeCommand}" Margin="0,0,8,7" /></WrapPanel></StackPanel><WrapPanel><StackPanel Margin="0,0,9,9"><TextBlock Text="Status interval (seconds)" Style="{StaticResource Subtle}" Margin="0,0,0,4"/><TextBox Text="{Binding StatsInterval, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Status interval (seconds)" Width="90" MaxLength="5"/></StackPanel><StackPanel Margin="0,0,9,9"><TextBlock Text="Manifest interval (seconds)" Style="{StaticResource Subtle}" Margin="0,0,0,4"/><TextBox Text="{Binding ManifestInterval, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Manifest interval (seconds)" Width="90" MaxLength="5"/></StackPanel><StackPanel Margin="0,0,9,9"><TextBlock Text="Map interval (seconds)" Style="{StaticResource Subtle}" Margin="0,0,0,4"/><TextBox Text="{Binding MapInterval, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Map interval (seconds)" Width="90" MaxLength="5"/></StackPanel></WrapPanel><WrapPanel><StackPanel Margin="0,0,9,9"><TextBlock Text="Parallel downloads" Style="{StaticResource Subtle}" Margin="0,0,0,4"/><TextBox Text="{Binding Concurrency, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Parallel downloads" Width="90" MaxLength="1"/></StackPanel><StackPanel Margin="0,0,9,9"><TextBlock Text="Bandwidth cap (KiB/s, 0 = off)" Style="{StaticResource Subtle}" Margin="0,0,0,4"/><TextBox Text="{Binding Bandwidth, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Bandwidth cap (KiB/s, 0 = off)" Width="110" MaxLength="7"/></StackPanel></WrapPanel><WrapPanel><CheckBox Content="Check for server changes automatically" IsChecked="{Binding AutoCheck}"/><CheckBox Content="Download and install required mods automatically after a check" IsChecked="{Binding AutoSync}"/><CheckBox Content="Prefer individual ZIPs" IsChecked="{Binding PreferIndividual}"/><CheckBox Content="Cache verifiable full packs" IsChecked="{Binding CachePack}"/></WrapPanel></StackPanel></Border>
-  <Border Style="{StaticResource Card}" Margin="0,0,0,12"><StackPanel><TextBlock Text="Appearance and background behavior" Style="{StaticResource Section}" Margin="0,0,0,10"/><StackPanel Margin="0,0,9,9"><TextBlock Text="Theme" Style="{StaticResource Subtle}" Margin="0,0,0,4"/><ComboBox ItemsSource="{Binding Themes}" SelectedItem="{Binding Theme}" Width="105" AutomationProperties.Name="Theme"/></StackPanel><WrapPanel><CheckBox Content="Enable notification area icon" IsChecked="{Binding Tray}"/><CheckBox Content="Minimize or close to tray" IsChecked="{Binding MinimizeToTray}"/><CheckBox Content="Start with Windows" IsChecked="{Binding Startup}"/><CheckBox Content="Show tray notifications" IsChecked="{Binding Notifications}"/></WrapPanel></StackPanel></Border>
-  <Border Style="{StaticResource Card}" ><StackPanel><TextBlock Text="Application updates" Style="{StaticResource Section}" Margin="0,0,0,10"/><StackPanel Margin="0,0,9,9"><TextBlock Text="Signed manifest HTTPS URL" Style="{StaticResource Subtle}" Margin="0,0,0,4"/><TextBox Text="{Binding ReleaseSource, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Signed manifest HTTPS URL" /></StackPanel><StackPanel Margin="0,0,9,9"><TextBlock Text="Release channel" Style="{StaticResource Subtle}" Margin="0,0,0,4"/><ComboBox ItemsSource="{Binding Channels}" SelectedItem="{Binding ReleaseChannel}" Width="105" AutomationProperties.Name="Release channel"/></StackPanel><CheckBox Content="Check at startup when configured" IsChecked="{Binding AppUpdateAuto}"/><TextBlock Text="{Binding AppUpdateStatus}" Style="{StaticResource Subtle}" Margin="0,4,0,8"/><WrapPanel><Button Content="Check application updates" Command="{Binding CheckAppUpdateCommand}" Margin="0,0,8,7" /><Button Content="Open app data" Command="{Binding OpenLocationCommand}" Margin="0,0,8,7" CommandParameter="data"/></WrapPanel></StackPanel></Border>
+<DataTemplate x:Key="SettingsPage"><ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"><StackPanel Margin="24,16,24,22">
+  <StackPanel Margin="0,0,0,2">
+    <TextBlock Text="Game folders, server connection, and updater behavior." Style="{StaticResource Subtle}"/>
+    <TextBlock Text="Unsaved changes" Foreground="{DynamicResource Gold}" FontWeight="SemiBold" FontSize="12" Margin="0,3,0,0" Visibility="{Binding HasUnsavedSettings, Converter={StaticResource Visible}}"/>
+    <WrapPanel Margin="0,8,0,0">
+      <Button Content="Save Changes" Command="{Binding SaveCommand}" Margin="0,0,8,7" Style="{StaticResource Primary}" ToolTip="Save the current settings" ToolTipService.ShowOnDisabled="True" AutomationProperties.Name="Save Changes"/>
+      <Button Content="Re-detect and Validate" Command="{Binding RedetectCommand}" Margin="0,0,8,7" IsEnabled="{Binding SettingsActionsEnabled}" ToolTip="Detect the game, profile, and mods folder again, then check access" AutomationProperties.Name="Re-detect and Validate"/>
+      <Button Content="Run Setup" Command="{Binding NavigateCommand}" CommandParameter="Setup" Margin="0,0,0,7" IsEnabled="{Binding SettingsActionsEnabled}" ToolTip="Run the setup steps again" AutomationProperties.Name="Run Setup"/>
+    </WrapPanel>
+  </StackPanel>
+  <TextBlock Text="{Binding SettingsStatus}" Style="{StaticResource SettingsStatus}" AutomationProperties.LiveSetting="Polite"/>
+
+  <Border Style="{StaticResource Card}" Margin="0,0,0,12" Padding="16,14"><StackPanel>
+    <TextBlock Text="Game Installation" Style="{StaticResource Section}" Margin="0,0,0,8"/>
+    <TextBlock Text="Installation folder" Style="{StaticResource Subtle}" Margin="0,0,0,4"/>
+    <DockPanel Margin="0,0,0,8">
+      <Button DockPanel.Dock="Right" Content="Copy path" Margin="8,0,0,0" Command="{Binding CopyPathCommand}" CommandParameter="{Binding GameDirectory}" ToolTip="Copy the installation path" AutomationProperties.Name="Copy installation path"/>
+      <TextBox Style="{StaticResource SettingsInput}" Text="{Binding GameDirectory, UpdateSourceTrigger=PropertyChanged}" ToolTip="{Binding GameDirectory}" AutomationProperties.Name="Installation folder"/>
+    </DockPanel>
+    <TextBlock Text="{Binding GameDetectionStatus}" Style="{StaticResource Subtle}" Margin="0,0,0,4"/>
+    <TextBlock Text="{Binding DetectedGamePath}" Style="{StaticResource PathText}" ToolTip="{Binding DetectedGamePath}" Margin="0,0,0,8" Visibility="{Binding ShowDetectedGamePath, Converter={StaticResource Visible}}"/>
+    <WrapPanel>
+      <Button Content="Browse" Command="{Binding BrowseCommand}" CommandParameter="game" Margin="0,0,8,7" IsEnabled="{Binding SettingsActionsEnabled}" ToolTip="Choose the Farming Simulator 25 installation folder" AutomationProperties.Name="Browse game"/>
+      <Button Content="Open folder" Command="{Binding OpenLocationCommand}" CommandParameter="game" Margin="0,0,8,7" IsEnabled="{Binding CanOpenGame}" ToolTip="Open the detected installation folder" AutomationProperties.Name="Open game folder"/>
+      <Button Content="Copy path" Command="{Binding CopyPathCommand}" CommandParameter="{Binding DetectedGamePath}" Margin="0,0,8,7" Visibility="{Binding ShowDetectedGamePath, Converter={StaticResource Visible}}" ToolTip="Copy the detected installation path" AutomationProperties.Name="Copy detected installation path"/>
+    </WrapPanel>
+  </StackPanel></Border>
+
+  <Border Style="{StaticResource Card}" Margin="0,0,0,12" Padding="16,14"><StackPanel>
+    <TextBlock Text="User Profile and Game Data" Style="{StaticResource Section}" Margin="0,0,0,8"/>
+    <TextBlock Text="User-data directory or settings file" Style="{StaticResource Subtle}" Margin="0,0,0,4"/>
+    <DockPanel Margin="0,0,0,8">
+      <Button DockPanel.Dock="Right" Content="Copy path" Margin="8,0,0,0" Command="{Binding CopyPathCommand}" CommandParameter="{Binding ProfilePath}" ToolTip="Copy the profile path" AutomationProperties.Name="Copy profile path"/>
+      <TextBox Style="{StaticResource SettingsInput}" Text="{Binding ProfilePath, UpdateSourceTrigger=PropertyChanged}" ToolTip="{Binding ProfilePath}" AutomationProperties.Name="User-data directory or settings file"/>
+    </DockPanel>
+    <TextBlock Text="{Binding ProfileDetectionStatus}" Style="{StaticResource Subtle}" Margin="0,0,0,8"/>
+    <TextBlock Text="Configuration file" Style="{StaticResource Subtle}" Margin="0,0,0,4"/>
+    <DockPanel Margin="0,0,0,8">
+      <Button DockPanel.Dock="Right" Content="Copy path" Margin="8,0,0,0" Command="{Binding CopyPathCommand}" CommandParameter="{Binding ConfigurationFilePath}" ToolTip="Copy the configuration file path" AutomationProperties.Name="Copy configuration path"/>
+      <TextBlock Text="{Binding ConfigurationFileDisplay}" Style="{StaticResource PathText}" ToolTip="{Binding ConfigurationFilePath}" Margin="0,0,8,0"/>
+    </DockPanel>
+    <WrapPanel>
+      <Button Content="Browse profile" Command="{Binding BrowseCommand}" CommandParameter="profile" Margin="0,0,8,7" IsEnabled="{Binding SettingsActionsEnabled}" ToolTip="Choose the FS25 user-data folder" AutomationProperties.Name="Browse profile"/>
+      <Button Content="Select settings XML" Command="{Binding BrowseCommand}" CommandParameter="configuration" Margin="0,0,8,7" IsEnabled="{Binding SettingsActionsEnabled}" ToolTip="Choose gameSettings.xml when the profile folder is not the one you use" AutomationProperties.Name="Select settings XML"/>
+      <Button Content="Open folder" Command="{Binding OpenLocationCommand}" CommandParameter="profile" Margin="0,0,8,7" IsEnabled="{Binding CanOpenProfile}" ToolTip="Open the FS25 user-data folder" AutomationProperties.Name="Open profile folder"/>
+    </WrapPanel>
+  </StackPanel></Border>
+
+  <Border Style="{StaticResource Card}" Margin="0,0,0,12" Padding="16,14"><StackPanel>
+    <TextBlock Text="Mods Directory" Style="{StaticResource Section}" Margin="0,0,0,8"/>
+    <TextBlock Text="Active mods directory" Style="{StaticResource Subtle}" Margin="0,0,0,4"/>
+    <DockPanel Margin="0,0,0,8">
+      <Button DockPanel.Dock="Right" Content="Copy path" Margin="8,0,0,0" Command="{Binding CopyPathCommand}" CommandParameter="{Binding ActiveModsPath}" ToolTip="Copy the active mods directory" AutomationProperties.Name="Copy mods path"/>
+      <TextBlock Text="{Binding ActiveModsDisplay}" Style="{StaticResource PathText}" ToolTip="{Binding ActiveModsPath}" Margin="0,0,8,0"/>
+    </DockPanel>
+    <TextBlock Text="{Binding ModsDetectionStatus}" Style="{StaticResource Subtle}" Margin="0,0,0,8"/>
+    <WrapPanel>
+      <Button Content="Open folder" Command="{Binding OpenLocationCommand}" CommandParameter="mods" Margin="0,0,8,7" IsEnabled="{Binding CanOpenMods}" ToolTip="Open the active mods directory" AutomationProperties.Name="Open mods folder"/>
+      <Button Content="Change mods folder" Command="{Binding EditOverrideCommand}" CommandParameter="choose" Margin="0,0,8,7" IsEnabled="{Binding SettingsActionsEnabled}" ToolTip="Choose a different active mods folder and update gameSettings.xml" AutomationProperties.Name="Change mods folder"/>
+      <Button Content="Use profile default" Command="{Binding EditOverrideCommand}" CommandParameter="default" Margin="0,0,8,7" IsEnabled="{Binding SettingsActionsEnabled}" ToolTip="Use the mods folder inside the selected profile" AutomationProperties.Name="Use profile default"/>
+      <Button Content="Restore game settings" Command="{Binding EditOverrideCommand}" CommandParameter="restore" Margin="0,0,8,7" IsEnabled="{Binding SettingsActionsEnabled}" ToolTip="Restore the backed-up game settings file" AutomationProperties.Name="Restore game settings"/>
+    </WrapPanel>
+    <TextBlock Text="Storage" Style="{StaticResource Subtle}" FontWeight="SemiBold" Margin="0,4,0,6"/>
+    <WrapPanel>
+      <Border Style="{StaticResource StatusChip}"><StackPanel><TextBlock Text="Free space" Style="{StaticResource Subtle}" FontSize="11"/><TextBlock Text="{Binding StorageFreeSpace}" FontSize="13" FontWeight="SemiBold"/></StackPanel></Border>
+      <Border Style="{StaticResource StatusChip}"><StackPanel><TextBlock Text="Selected profile" Style="{StaticResource Subtle}" FontSize="11"/><TextBlock Text="{Binding StorageProfile}" FontSize="13" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip="{Binding StorageProfile}"/></StackPanel></Border>
+      <Border Style="{StaticResource StatusChip}"><StackPanel><TextBlock Text="Accessibility" Style="{StaticResource Subtle}" FontSize="11"/><TextBlock Text="{Binding StorageAccess}" FontSize="13" FontWeight="SemiBold"/></StackPanel></Border>
+      <Border Style="{StaticResource StatusChip}"><StackPanel><TextBlock Text="Write permission" Style="{StaticResource Subtle}" FontSize="11"/><TextBlock Text="{Binding StorageWrite}" FontSize="13" FontWeight="SemiBold"/></StackPanel></Border>
+    </WrapPanel>
+  </StackPanel></Border>
+
+  <Border Style="{StaticResource Card}" Margin="0,0,0,12" Padding="16,14"><StackPanel>
+    <TextBlock Text="Server Configuration" Style="{StaticResource Section}" Margin="0,0,0,8"/>
+    <Border Style="{StaticResource StatusChip}" HorizontalAlignment="Left" Margin="0,0,0,8">
+      <StackPanel>
+        <TextBlock Text="{Binding SettingsConnectionStatus}" FontSize="13" FontWeight="SemiBold"/>
+        <TextBlock Text="{Binding SettingsConnectionDetail}" Style="{StaticResource Subtle}" FontSize="12"/>
+      </StackPanel>
+    </Border>
+    <TextBlock Text="Server base address" Style="{StaticResource Subtle}" Margin="0,0,0,4"/>
+    <DockPanel Margin="0,0,0,4">
+      <Button DockPanel.Dock="Right" Content="Copy path" Margin="8,0,0,0" Command="{Binding CopyPathCommand}" CommandParameter="{Binding ServerAddress}" ToolTip="Copy the server address" AutomationProperties.Name="Copy server address"/>
+      <TextBox Style="{StaticResource AddressInput}" Text="{Binding ServerAddress, UpdateSourceTrigger=PropertyChanged}" ToolTip="{Binding ServerAddress}" AutomationProperties.Name="Server base address"/>
+    </DockPanel>
+    <TextBlock Text="{Binding SettingsAddressError}" Foreground="{DynamicResource ErrorBrush}" FontSize="12" Margin="0,0,0,6" Visibility="{Binding SettingsAddressInvalid, Converter={StaticResource Visible}}"/>
+    <WrapPanel Margin="0,0,0,6">
+      <Border Style="{StaticResource StatusChip}"><StackPanel><TextBlock Text="Protocol" Style="{StaticResource Subtle}" FontSize="11"/><TextBlock Text="{Binding SettingsProtocol}" FontSize="13" FontWeight="SemiBold"/></StackPanel></Border>
+      <Border Style="{StaticResource StatusChip}"><StackPanel><TextBlock Text="Connection" Style="{StaticResource Subtle}" FontSize="11"/><TextBlock Text="{Binding SettingsConnectionStatus}" FontSize="13" FontWeight="SemiBold"/></StackPanel></Border>
+    </WrapPanel>
+    <TextBlock Text="{Binding Transport}" Style="{StaticResource Subtle}" Margin="0,0,0,8"/>
+    <WrapPanel Margin="0,0,0,4">
+      <Button Content="Test Connection" Command="{Binding TestConnectionCommand}" Margin="0,0,8,7" IsEnabled="{Binding SettingsActionsEnabled}" ToolTip="Check the status feed for the address shown here. This does not download mods or save settings." AutomationProperties.Name="Test Connection"/>
+    </WrapPanel>
+    <StackPanel Margin="0,2,0,8">
+      <TextBlock Text="Feed access code" Style="{StaticResource Subtle}" Visibility="{Binding CodeInputVisibility}" Margin="0,0,0,4"/>
+      <PasswordBox Visibility="{Binding CodeInputVisibility}" AutomationProperties.Name="Feed access code" ToolTip="Enter the access code supplied by your server administrator" MaxLength="256" MaxWidth="420" MinHeight="33" HorizontalAlignment="Stretch"/>
+      <TextBlock Text="{Binding CredentialStatus}" Style="{StaticResource Subtle}" Margin="0,5,0,0"/>
+      <WrapPanel><Button Content="Clear saved code" Command="{Binding ClearCodeCommand}" Margin="0,8,8,0" IsEnabled="{Binding SettingsActionsEnabled}" ToolTip="Remove the locally saved feed access code"/></WrapPanel>
+    </StackPanel>
+    <TextBlock Text="Download configuration" Style="{StaticResource Subtle}" FontWeight="SemiBold" Margin="0,4,0,6"/>
+    <WrapPanel>
+      <StackPanel Margin="0,0,9,9"><TextBlock Text="Status interval (seconds)" Style="{StaticResource Subtle}" Margin="0,0,0,4"/><TextBox Style="{StaticResource SettingsInput}" Text="{Binding StatsInterval, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Status interval (seconds)" Width="110" MaxLength="5" ToolTip="Seconds between status checks, from 30 to 3600"/></StackPanel>
+      <StackPanel Margin="0,0,9,9"><TextBlock Text="Manifest interval (seconds)" Style="{StaticResource Subtle}" Margin="0,0,0,4"/><TextBox Style="{StaticResource SettingsInput}" Text="{Binding ManifestInterval, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Manifest interval (seconds)" Width="110" MaxLength="5" ToolTip="Seconds between manifest checks, from 60 to 86400"/></StackPanel>
+      <StackPanel Margin="0,0,9,9"><TextBlock Text="Map interval (seconds)" Style="{StaticResource Subtle}" Margin="0,0,0,4"/><TextBox Style="{StaticResource SettingsInput}" Text="{Binding MapInterval, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Map interval (seconds)" Width="110" MaxLength="5" ToolTip="Seconds between map refreshes, from 60 to 86400"/></StackPanel>
+      <StackPanel Margin="0,0,9,9"><TextBlock Text="Parallel downloads" Style="{StaticResource Subtle}" Margin="0,0,0,4"/><TextBox Style="{StaticResource SettingsInput}" Text="{Binding Concurrency, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Parallel downloads" Width="110" MaxLength="1" ToolTip="Simultaneous downloads, from 1 to 6"/></StackPanel>
+      <StackPanel Margin="0,0,9,9"><TextBlock Text="Bandwidth cap (KiB/s, 0 = off)" Style="{StaticResource Subtle}" Margin="0,0,0,4"/><TextBox Style="{StaticResource SettingsInput}" Text="{Binding Bandwidth, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Bandwidth cap (KiB/s, 0 = off)" Width="140" MaxLength="7" ToolTip="Download limit in KiB per second. Use 0 for no limit."/></StackPanel>
+    </WrapPanel>
+    <WrapPanel>
+      <CheckBox Content="Check for server changes automatically" IsChecked="{Binding AutoCheck}" ToolTip="Check the server on the configured schedule"/>
+      <CheckBox Content="Download and install required mods automatically after a check" IsChecked="{Binding AutoSync}" ToolTip="Install required mods after a live check while the game is closed"/>
+      <CheckBox Content="Prefer individual ZIPs" IsChecked="{Binding PreferIndividual}" ToolTip="Download individual archives when the server publishes them"/>
+      <CheckBox Content="Cache verifiable full packs" IsChecked="{Binding CachePack}" ToolTip="Keep a verified full pack for later installs"/>
+    </WrapPanel>
+  </StackPanel></Border>
+
+  <Border Style="{StaticResource Card}" Padding="16,14"><StackPanel>
+    <TextBlock Text="Advanced Settings" Style="{StaticResource Section}" Margin="0,0,0,8"/>
+    <TextBlock Text="Appearance and background behavior" Style="{StaticResource Subtle}" FontWeight="SemiBold" Margin="0,0,0,6"/>
+    <StackPanel Margin="0,0,9,9"><TextBlock Text="Theme" Style="{StaticResource Subtle}" Margin="0,0,0,4"/><ComboBox ItemsSource="{Binding Themes}" SelectedItem="{Binding Theme}" Width="120" MinHeight="33" HorizontalAlignment="Left" AutomationProperties.Name="Theme" ToolTip="Choose System, Light, or Dark"/></StackPanel>
+    <WrapPanel Margin="0,0,0,8">
+      <CheckBox Content="Enable notification area icon" IsChecked="{Binding Tray}"/>
+      <CheckBox Content="Minimize or close to tray" IsChecked="{Binding MinimizeToTray}"/>
+      <CheckBox Content="Start with Windows" IsChecked="{Binding Startup}"/>
+      <CheckBox Content="Show tray notifications" IsChecked="{Binding Notifications}"/>
+    </WrapPanel>
+    <TextBlock Text="Application updates" Style="{StaticResource Subtle}" FontWeight="SemiBold" Margin="0,4,0,6"/>
+    <TextBlock Text="Signed manifest HTTPS URL" Style="{StaticResource Subtle}" Margin="0,0,0,4"/>
+    <TextBox Style="{StaticResource SettingsInput}" Text="{Binding ReleaseSource, UpdateSourceTrigger=PropertyChanged}" ToolTip="{Binding ReleaseSource}" AutomationProperties.Name="Signed manifest HTTPS URL" Margin="0,0,0,8"/>
+    <StackPanel Margin="0,0,9,9"><TextBlock Text="Release channel" Style="{StaticResource Subtle}" Margin="0,0,0,4"/><ComboBox ItemsSource="{Binding Channels}" SelectedItem="{Binding ReleaseChannel}" Width="120" MinHeight="33" HorizontalAlignment="Left" AutomationProperties.Name="Release channel"/></StackPanel>
+    <CheckBox Content="Check at startup when configured" IsChecked="{Binding AppUpdateAuto}"/>
+    <TextBlock Text="{Binding AppUpdateStatus}" Style="{StaticResource Subtle}" Margin="0,4,0,8"/>
+    <WrapPanel>
+      <Button Content="Check application updates" Command="{Binding CheckAppUpdateCommand}" Margin="0,0,8,7" IsEnabled="{Binding SettingsActionsEnabled}" ToolTip="Check the signed application-update manifest"/>
+      <Button Content="Open app data" Command="{Binding OpenLocationCommand}" CommandParameter="data" Margin="0,0,8,7" ToolTip="Open the updater's application data folder"/>
+    </WrapPanel>
+  </StackPanel></Border>
 </StackPanel></ScrollViewer></DataTemplate>
 <DataTemplate x:Key="HelpPage"><ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"><StackPanel Margin="24,20,24,25"><Border Style="{StaticResource Card}" ><StackPanel><TextBlock Text="Join the dedicated server" Style="{StaticResource Section}" Margin="0,0,0,10"/><TextBlock Text="Run setup, check for updates, and synchronize the required files. Launch Farming Simulator 25, open Multiplayer → Join Game, then search for the server name below." Style="{StaticResource Subtle}" Margin="0,0,0,8"/><TextBlock Text="{Binding ServerName}" Style="{StaticResource Section}" /><WrapPanel><Button Content="Run setup" Command="{Binding NavigateCommand}" Margin="0,0,8,7" CommandParameter="Setup"/></WrapPanel></StackPanel></Border><Border Style="{StaticResource Card}" Margin="0,12,0,0"><StackPanel><TextBlock Text="Troubleshooting" Style="{StaticResource Section}" Margin="0,0,0,10"/><TextBlock Text="Mods folder unavailable"  FontWeight="SemiBold"/><TextBlock Text="Launch the game once, then select its user-data folder or gameSettings.xml in Settings. Check redirected Documents and any active override." Style="{StaticResource Subtle}" Margin="0,2,0,10"/><TextBlock Text="Version or checksum mismatch"  FontWeight="SemiBold"/><TextBlock Text="Close the game, synchronize again, and install any platform DLC the server lists. If the host recently changed mods, wait for the active manifest to update." Style="{StaticResource Subtle}" Margin="0,2,0,10"/><TextBlock Text="Server or download unavailable"  FontWeight="SemiBold"/><TextBlock Text="Confirm the server address and feed access code with your administrator. If the full pack is needed, check free space on both the updater and mods drives." Style="{StaticResource Subtle}" Margin="0,2,0,10"/><WrapPanel><Button Content="Export sanitized diagnostics" Command="{Binding ExportCommand}" Margin="0,0,8,7" /><Button Content="Open settings" Command="{Binding NavigateCommand}" Margin="0,0,8,7" CommandParameter="Settings"/></WrapPanel></StackPanel></Border></StackPanel></ScrollViewer></DataTemplate>
 <DataTemplate x:Key="AboutPage"><ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"><StackPanel Margin="24,20,24,25"><Border Style="{StaticResource Card}" ><StackPanel>

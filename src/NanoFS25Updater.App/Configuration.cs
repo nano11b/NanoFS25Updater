@@ -6,6 +6,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Media;
+using System.Xml;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Win32;
@@ -50,7 +51,6 @@ public sealed partial class MainViewModel
     public Visibility WizardProfile => WizardStep == 2 ? Visibility.Visible : Visibility.Collapsed;
     public Visibility CodeInputVisibility => Uri.TryCreate(ServerAddress.Trim(), UriKind.Absolute, out var address) &&
         (_settings.Server with { BaseUrl = address }).CommunityFeed is not null ? Visibility.Collapsed : Visibility.Visible;
-    partial void OnServerAddressChanged(string value) => OnPropertyChanged(nameof(CodeInputVisibility));
     public Visibility WizardConnect => WizardStep == 3 ? Visibility.Visible : Visibility.Collapsed;
     public Visibility WizardSync => WizardStep is 4 or 5 or 6 ? Visibility.Visible : Visibility.Collapsed;
     public Visibility WizardLaunch => WizardStep == 6 ? Visibility.Visible : Visibility.Collapsed;
@@ -59,6 +59,7 @@ public sealed partial class MainViewModel
     private const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
     private void LoadSettings()
     {
+        _loadingSettings = true;
         GameDirectory = _settings.GameDirectory ?? "";
         ProfilePath = _settings.GameProfile ?? "";
         ServerName = _settings.Server.DisplayName;
@@ -85,10 +86,17 @@ public sealed partial class MainViewModel
         TrayChanged?.Invoke();
         RefreshFeedStatus();
         OnPropertyChanged(nameof(Transport));
+        _loadingSettings = false;
+        _connectionTested = false;
+        CaptureSettingsBaseline();
+        RefreshAddressState();
+        ShowSavedConnectionStatus();
+        RefreshSettingsView();
     }
 
     private async Task DetectAsync(bool validate)
     {
+        _writeChecked = validate;
         var gameInput = Empty(GameDirectory);
         var profileInput = Empty(ProfilePath);
         var custom = _settings.Server.ModsDirectory;
@@ -130,6 +138,7 @@ public sealed partial class MainViewModel
             if (last != default) LastSync = last.LocalDateTime.ToString("g");
         }
         SetReadiness();
+        RefreshSettingsView();
         _log.Write("detection", $"Game detected: {_game is not null}. Mods folder usable: {_profile.Error is null}.");
     }
 
@@ -137,6 +146,8 @@ public sealed partial class MainViewModel
     {
         await DetectAsync(true);
         Message = _profile?.Error ?? "Local configuration checked.";
+        SettingsStatusFailed = _profile?.Error is not null;
+        SettingsStatus = Message;
     });
 
     [RelayCommand] private async Task BrowseAsync(string? target)
@@ -197,11 +208,113 @@ public sealed partial class MainViewModel
         });
     }
 
-    [RelayCommand] private Task SaveAsync() => RunAsync(async token =>
+    private bool CanSaveSettings() => HasUnsavedSettings && !Busy;
+
+    [RelayCommand(CanExecute = nameof(CanSaveSettings))] private Task SaveAsync() => RunAsync(async token =>
     {
-        await PersistAsync(token);
-        await DetectAsync(true);
-        Message = "Settings saved.";
+        SettingsStatus = "";
+        SettingsStatusFailed = false;
+        Message = "Saving settings…";
+        try
+        {
+            await PersistAsync(token);
+            CaptureSettingsBaseline();
+            await DetectAsync(true);
+            Message = "Settings saved.";
+            SettingsStatus = "Settings saved.";
+            SettingsStatusFailed = false;
+            SettingsAddressInvalid = false;
+            SettingsAddressError = "";
+        }
+        catch (Exception error)
+        {
+            SettingsStatusFailed = true;
+            SettingsStatus = error is UpdaterException ? error.Message : "Settings could not be saved.";
+            if (error is UpdaterException && SettingsStatus.Contains("HTTP or HTTPS", StringComparison.Ordinal))
+            {
+                SettingsAddressInvalid = true;
+                SettingsAddressError = SettingsStatus;
+            }
+            throw;
+        }
+    });
+
+    [RelayCommand] private void CopyPath(string? path)
+    {
+        if (string.IsNullOrWhiteSpace(path))
+        {
+            SettingsStatusFailed = true;
+            SettingsStatus = "There is no path to copy.";
+            Message = SettingsStatus;
+            return;
+        }
+        try
+        {
+            Clipboard.SetText(path);
+            SettingsStatusFailed = false;
+            SettingsStatus = "Path copied.";
+            Message = SettingsStatus;
+        }
+        catch (Exception ex) when (ex is System.Runtime.InteropServices.ExternalException or InvalidOperationException)
+        {
+            SettingsStatusFailed = true;
+            SettingsStatus = "The path could not be copied.";
+            Message = SettingsStatus;
+        }
+    }
+
+    [RelayCommand] private Task TestConnectionAsync() => RunAsync(async token =>
+    {
+        _connectionTested = true;
+        if (!TryServerAddress(ServerAddress, out var address))
+        {
+            SettingsConnectionStatus = "Invalid address";
+            SettingsConnectionDetail = "Enter an HTTP or HTTPS address with only a hostname and optional port.";
+            SettingsAddressInvalid = true;
+            SettingsAddressError = SettingsConnectionDetail;
+            SettingsStatusFailed = true;
+            SettingsStatus = SettingsConnectionDetail;
+            Message = SettingsConnectionDetail;
+            return;
+        }
+
+        SettingsAddressInvalid = false;
+        SettingsAddressError = "";
+        var profile = _settings.Server with { BaseUrl = address! };
+        string? code = EnteredCode is { Length: > 0 } entered ? entered : _state.ReadCode(profile);
+        if (profile.CommunityFeed is null && string.IsNullOrWhiteSpace(code) && !HasFeedAccessFor(profile))
+        {
+            SettingsConnectionStatus = "Unsuccessful";
+            SettingsConnectionDetail = "Enter the server feed access code in Settings or set NANOFS25_FEED_CODE.";
+            SettingsStatusFailed = true;
+            SettingsStatus = SettingsConnectionDetail;
+            Message = SettingsConnectionDetail;
+            return;
+        }
+
+        SettingsConnectionStatus = "Checking";
+        SettingsConnectionDetail = "Checking the server status feed…";
+        try
+        {
+            var snapshot = await _updater.Probe(profile, code).GetSnapshotAsync(token);
+            SettingsConnectionStatus = "Connected";
+            SettingsConnectionDetail = string.IsNullOrWhiteSpace(snapshot.Name)
+                ? "The status feed responded."
+                : $"The status feed responded for {snapshot.Name}.";
+            SettingsStatusFailed = false;
+            SettingsStatus = SettingsConnectionDetail;
+            Message = SettingsConnectionDetail;
+            _log.Write("settings", "Server connection test succeeded.");
+        }
+        catch (OperationCanceledException) { throw; }
+        catch (Exception error)
+        {
+            (SettingsConnectionStatus, SettingsConnectionDetail) = DescribeConnectionFailure(error);
+            SettingsStatusFailed = true;
+            SettingsStatus = SettingsConnectionDetail;
+            Message = SettingsConnectionDetail;
+            _log.Write("settings", $"Server connection test: {SettingsConnectionStatus}.");
+        }
     });
 
     private async Task PersistAsync(CancellationToken token)
@@ -296,7 +409,11 @@ public sealed partial class MainViewModel
 
     [RelayCommand] private Task FinishWizardAsync() => RunAsync(async token =>
     {
-        if (WizardStep == 6) await PersistAsync(token);
+        if (WizardStep == 6)
+        {
+            await PersistAsync(token);
+            CaptureSettingsBaseline();
+        }
         _settings = _settings with { SetupComplete = true };
         await _state.SaveAsync(_settings, token);
         Navigate("Dashboard");
@@ -328,7 +445,180 @@ public sealed partial class MainViewModel
         OnPropertyChanged(nameof(CodeInputVisibility));
     }
 
-    partial void OnThemeChanged(string value) => ApplyTheme();
+    partial void OnThemeChanged(string value)
+    {
+        ApplyTheme();
+        NoteSettingsEdited();
+    }
+
+    partial void OnGameDirectoryChanged(string value) => NoteSettingsEdited();
+    partial void OnProfilePathChanged(string value) => NoteSettingsEdited();
+    partial void OnServerAddressChanged(string value)
+    {
+        OnPropertyChanged(nameof(CodeInputVisibility));
+        RefreshAddressState();
+        NoteSettingsEdited();
+        if (_connectionTested)
+        {
+            _connectionTested = false;
+            ShowSavedConnectionStatus();
+        }
+    }
+    partial void OnReleaseSourceChanged(string value) => NoteSettingsEdited();
+    partial void OnReleaseChannelChanged(string value) => NoteSettingsEdited();
+    partial void OnStatsIntervalChanged(string value) => NoteSettingsEdited();
+    partial void OnManifestIntervalChanged(string value) => NoteSettingsEdited();
+    partial void OnMapIntervalChanged(string value) => NoteSettingsEdited();
+    partial void OnConcurrencyChanged(string value) => NoteSettingsEdited();
+    partial void OnBandwidthChanged(string value) => NoteSettingsEdited();
+    partial void OnTrayChanged(bool value) => NoteSettingsEdited();
+    partial void OnMinimizeToTrayChanged(bool value) => NoteSettingsEdited();
+    partial void OnStartupChanged(bool value) => NoteSettingsEdited();
+    partial void OnAutoCheckChanged(bool value) => NoteSettingsEdited();
+    partial void OnAutoSyncChanged(bool value) => NoteSettingsEdited();
+    partial void OnNotificationsChanged(bool value) => NoteSettingsEdited();
+    partial void OnCachePackChanged(bool value) => NoteSettingsEdited();
+    partial void OnPreferIndividualChanged(bool value) => NoteSettingsEdited();
+    partial void OnAppUpdateAutoChanged(bool value) => NoteSettingsEdited();
+
+    public void NoteFeedCodeEdited() => NoteSettingsEdited();
+
+    public bool ConfirmLeaveSettings()
+    {
+        if (!HasUnsavedSettings) return true;
+        return Confirm("Settings have unsaved changes. Leave without saving?", "Unsaved settings");
+    }
+
+    private void NoteSettingsEdited()
+    {
+        if (_loadingSettings || _settingsBaseline is null) return;
+        HasUnsavedSettings = SettingsFingerprint() != _settingsBaseline;
+        RefreshSaveState();
+    }
+
+    private void CaptureSettingsBaseline()
+    {
+        _settingsBaseline = SettingsFingerprint();
+        HasUnsavedSettings = false;
+        RefreshSaveState();
+    }
+
+    private void RefreshSaveState()
+    {
+        if (SaveCommand is not null) SaveCommand.NotifyCanExecuteChanged();
+    }
+
+    private string SettingsFingerprint() => string.Join("\u001f",
+        GameDirectory, ProfilePath, ServerAddress, Theme, ReleaseSource, ReleaseChannel,
+        StatsInterval, ManifestInterval, MapInterval, Concurrency, Bandwidth,
+        Tray, MinimizeToTray, Startup, AutoCheck, AutoSync, Notifications, CachePack, PreferIndividual, AppUpdateAuto,
+        EnteredCode is { Length: > 0 } ? "code" : "");
+
+    private void RefreshSettingsView()
+    {
+        if (_game is null)
+        {
+            GameDetectionStatus = string.IsNullOrWhiteSpace(GameDirectory)
+                ? "Not detected"
+                : "The selected folder is not a recognized Farming Simulator 25 installation.";
+        }
+        else
+        {
+            GameDetectionStatus = $"Detected · {_game.PlatformName}"
+                + (_game.Version is { Length: > 0 } version ? $" · {version}" : "")
+                + (_game.PlatformLaunchPreferred ? " · launch from the platform client if the game does not start" : "")
+                + (_game.Method is { Length: > 0 } method ? $" · {method}" : "");
+        }
+
+        DetectedGamePath = _game?.Directory ?? "";
+        ShowDetectedGamePath = string.IsNullOrWhiteSpace(GameDirectory) && DetectedGamePath.Length > 0;
+        CanOpenGame = _game?.Directory is { } gamePath && Directory.Exists(gamePath);
+
+        ProfileDetectionStatus = _profile is null ? "Not checked"
+            : _profile.Error ?? "Profile settings readable";
+        ConfigurationFilePath = _profile?.SettingsFile ?? "";
+        ConfigurationFileDisplay = ConfigurationFilePath.Length > 0 ? ConfigurationFilePath : "Not available";
+        CanOpenProfile = _profile?.Directory is { } profilePath && Directory.Exists(profilePath);
+
+        ActiveModsPath = _profile?.ModsDirectory ?? "";
+        ActiveModsDisplay = ActiveModsPath.Length > 0 ? ActiveModsPath : "Not available";
+        ModsDetectionStatus = _profile is null ? "Not checked"
+            : _profile.Error ?? (_profile.Override ? "Custom override" : "Profile default");
+        CanOpenMods = _profile?.ModsDirectory is { } modsPath && Directory.Exists(modsPath);
+
+        StorageFreeSpace = Bytes(_profile?.FreeBytes);
+        StorageProfile = _profile is null ? "Not selected"
+            : string.IsNullOrWhiteSpace(ProfilePath) ? _profile.Directory
+            : Path.GetFileName(Path.TrimEndingDirectorySeparator(_profile.Directory));
+        if (string.IsNullOrWhiteSpace(StorageProfile)) StorageProfile = _profile?.Directory ?? "Not selected";
+        StorageAccess = _profile is { Error: null, ModsDirectory: not null } ? "Accessible" : "Unavailable";
+        StorageWrite = !_writeChecked ? "Unchecked" : _profile?.Writable == true ? "Writable" : "Not writable";
+        RefreshAddressState();
+    }
+
+    private void RefreshAddressState()
+    {
+        if (TryServerAddress(ServerAddress, out var address))
+        {
+            SettingsProtocol = address!.Scheme.ToUpperInvariant();
+            if (!SettingsStatusFailed || SettingsAddressError.Length == 0)
+            {
+                SettingsAddressInvalid = false;
+                SettingsAddressError = "";
+            }
+        }
+        else if (string.IsNullOrWhiteSpace(ServerAddress))
+        {
+            SettingsProtocol = "Not set";
+            SettingsAddressInvalid = false;
+            SettingsAddressError = "";
+        }
+        else
+        {
+            SettingsProtocol = "Invalid address";
+            SettingsAddressInvalid = true;
+            SettingsAddressError = "Enter an HTTP or HTTPS address with only a hostname and optional port.";
+        }
+    }
+
+    private void ShowSavedConnectionStatus()
+    {
+        (SettingsConnectionStatus, SettingsConnectionDetail) = Connection switch
+        {
+            "Feed responding" => ("Connected", "The last server check responded."),
+            "Check failed" => ("Unsuccessful", "The last server check failed."),
+            "Checking" => ("Checking", "A server check is in progress."),
+            "Code required" => ("Unsuccessful", "Enter the server feed access code in Settings."),
+            "Offline · last successful check" => ("Unavailable", "The server could not be reached. The last successful check is shown."),
+            "Unchecked" => ("Not tested", "The server has not been checked."),
+            _ => (Connection, Connection)
+        };
+    }
+
+    private static bool TryServerAddress(string text, out Uri? address)
+    {
+        address = null;
+        return Uri.TryCreate(text.Trim(), UriKind.Absolute, out address)
+            && address.Scheme is "http" or "https"
+            && address.UserInfo.Length == 0
+            && address.AbsolutePath == "/"
+            && address.Query.Length == 0
+            && address.Fragment.Length == 0;
+    }
+
+    private bool HasFeedAccessFor(ServerProfile profile) => _state.HasFeedAccess(profile);
+
+    private static (string Status, string Detail) DescribeConnectionFailure(Exception error) => error switch
+    {
+        IOException io when io.Message.Contains("timed out", StringComparison.OrdinalIgnoreCase)
+            || io.Message.Contains("did not respond in time", StringComparison.OrdinalIgnoreCase)
+            => ("Timeout", io.Message),
+        IOException io => ("Unavailable", string.IsNullOrWhiteSpace(io.Message) ? "The server connection could not be established." : io.Message),
+        UpdaterException updater => ("Unsuccessful", updater.Message),
+        XmlException => ("Unsuccessful", "A configuration or server response contains malformed XML."),
+        UnauthorizedAccessException => ("Unsuccessful", "Windows denied access while checking the server."),
+        _ => ("Unsuccessful", "The server connection could not be checked.")
+    };
     private void ApplyTheme()
     {
         bool dark = Theme == "Dark";
@@ -338,9 +628,9 @@ public sealed partial class MainViewModel
             dark = key?.GetValue("AppsUseLightTheme") is 0;
         }
         var colors = dark
-            ? new[] { "#171E1A", "#202A23", "#EAF0E7", "#AABCAC", "#39463A", "#2C3B2E", "#C3E4AA", "#263D32", "#DDA95A" }
-            : new[] { "#F4F5EF", "#FFFFFF", "#182820", "#566458", "#DCE3D8", "#E7EEE1", "#21523A", "#E8F0E4", "#98631B" };
-        var keys = new[] { "Canvas", "Surface", "Ink", "Muted", "Line", "Quiet", "Accent", "StatusBrush", "Gold" };
+            ? new[] { "#171E1A", "#202A23", "#EAF0E7", "#AABCAC", "#39463A", "#2C3B2E", "#C3E4AA", "#263D32", "#DDA95A", "#E7A0A0" }
+            : new[] { "#F4F5EF", "#FFFFFF", "#182820", "#566458", "#DCE3D8", "#E7EEE1", "#21523A", "#E8F0E4", "#98631B", "#9B2C2C" };
+        var keys = new[] { "Canvas", "Surface", "Ink", "Muted", "Line", "Quiet", "Accent", "StatusBrush", "Gold", "ErrorBrush" };
         for (int i = 0; i < keys.Length; i++)
             Application.Current.Resources[keys[i]] = new SolidColorBrush((Color)ColorConverter.ConvertFromString(colors[i]));
     }

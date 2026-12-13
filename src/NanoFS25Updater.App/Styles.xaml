@@ -9,6 +9,46 @@
     <SolidColorBrush x:Key="Accent" Color="#21523A"/>
     <SolidColorBrush x:Key="StatusBrush" Color="#E8F0E4"/>
     <SolidColorBrush x:Key="Gold" Color="#98631B"/>
+    <SolidColorBrush x:Key="ErrorBrush" Color="#9B2C2C"/>
+    <Style x:Key="StatusChip" TargetType="Border">
+        <Setter Property="Background" Value="{DynamicResource StatusBrush}"/>
+        <Setter Property="CornerRadius" Value="8"/>
+        <Setter Property="Padding" Value="8,5"/>
+        <Setter Property="Margin" Value="0,0,8,8"/>
+        <Setter Property="MinWidth" Value="118"/>
+    </Style>
+    <Style x:Key="PathText" TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+        <Setter Property="TextWrapping" Value="NoWrap"/>
+        <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+        <Setter Property="FontSize" Value="13"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+    </Style>
+    <Style x:Key="SettingsInput" TargetType="TextBox">
+        <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
+        <Setter Property="Background" Value="{DynamicResource Surface}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource Line}"/>
+        <Setter Property="Padding" Value="8,6"/>
+        <Setter Property="MinHeight" Value="33"/>
+        <Setter Property="VerticalContentAlignment" Value="Center"/>
+        <Setter Property="HorizontalAlignment" Value="Stretch"/>
+    </Style>
+    <Style x:Key="SettingsStatus" TargetType="TextBlock" BasedOn="{StaticResource Subtle}">
+        <Setter Property="Margin" Value="0,2,0,10"/>
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding SettingsStatusFailed}" Value="True">
+                <Setter Property="Foreground" Value="{DynamicResource ErrorBrush}"/>
+                <Setter Property="FontWeight" Value="SemiBold"/>
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
+    <Style x:Key="AddressInput" TargetType="TextBox" BasedOn="{StaticResource SettingsInput}">
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding SettingsAddressInvalid}" Value="True">
+                <Setter Property="BorderBrush" Value="{DynamicResource ErrorBrush}"/>
+                <Setter Property="BorderThickness" Value="1.5"/>
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
     <BooleanToVisibilityConverter x:Key="Visible"/>
     <Style TargetType="TextBlock">
         <Setter Property="Foreground" Value="{DynamicResource Ink}"/>

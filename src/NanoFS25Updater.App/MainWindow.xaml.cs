@@ -27,7 +27,11 @@ public partial class MainWindow : Window
         _vm.ExitRequested += () => { _exit = true; Close(); };
         AddHandler(PasswordBox.PasswordChangedEvent, new RoutedEventHandler((_, args) =>
         {
-            if (args.OriginalSource is PasswordBox box) _vm.EnteredCode = box.Password;
+            if (args.OriginalSource is PasswordBox box)
+            {
+                _vm.EnteredCode = box.Password;
+                _vm.NoteFeedCodeEdited();
+            }
         }));
     }
 
@@ -73,6 +77,7 @@ public partial class MainWindow : Window
     protected override void OnClosing(CancelEventArgs e)
     {
         if (!_exit && _vm.CanHide) { e.Cancel = true; Hide(); return; }
+        if (!_exit && !_vm.ConfirmLeaveSettings()) { e.Cancel = true; return; }
         if (_vm.Busy)
         {
             e.Cancel = true;
