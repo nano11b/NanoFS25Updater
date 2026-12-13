@@ -14,7 +14,7 @@ public sealed record AppSettings
     public ServerProfile Server { get; init; } = new();
     public string? GameDirectory { get; init; }
     public string? GameProfile { get; init; }
-    public string Theme { get; init; } = "System";
+    public string Theme { get; init; } = "Dark";
     public bool SetupComplete { get; init; }
     public bool Tray { get; init; }
     public bool MinimizeToTray { get; init; }
@@ -36,7 +36,46 @@ public sealed class AppState
             ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Seven Labs", "NanoFS25Updater"));
     }
 
-    public async Task<AppSettings> LoadAsync(CancellationToken token = default) => await JsonFile.ReadAsync<AppSettings>(SettingsPath, token) ?? new();
+    public async Task<AppSettings> LoadAsync(CancellationToken token = default)
+    {
+        try { return Normalize(await JsonFile.ReadAsync<AppSettings>(SettingsPath, token) ?? new()); }
+        catch (System.Text.Json.JsonException)
+        {
+            try
+            {
+                FileSafety.RejectLinks(SettingsPath);
+                if (File.Exists(SettingsPath)) File.Copy(SettingsPath, SettingsPath + ".invalid", overwrite: true);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or UpdaterException) { }
+            return new();
+        }
+    }
+
+    public static AppSettings Normalize(AppSettings settings)
+    {
+        var server = settings.Server ?? new ServerProfile();
+        if (server.BaseUrl is null) server = server with { BaseUrl = new ServerProfile().BaseUrl };
+        var download = settings.Download ?? new DownloadOptions();
+        var release = settings.Release ?? new ReleaseSettings();
+        return settings with
+        {
+            Server = server with
+            {
+                StatsSeconds = Clamp(server.StatsSeconds, 30, 3600, 60),
+                ManifestSeconds = Clamp(server.ManifestSeconds, 60, 86400, 900),
+                MapSeconds = Clamp(server.MapSeconds, 60, 86400, 300)
+            },
+            Theme = settings.Theme is "System" or "Light" or "Dark" ? settings.Theme : "Dark",
+            Download = download with
+            {
+                Concurrency = Clamp(download.Concurrency, 1, 6, 2),
+                LimitKiBPerSecond = Clamp(download.LimitKiBPerSecond, 0, 1024 * 1024, 0)
+            },
+            Release = release with { Channel = release.Channel is "stable" or "beta" ? release.Channel : "stable" }
+        };
+    }
+
+    private static int Clamp(int value, int min, int max, int fallback) => value >= min && value <= max ? value : fallback;
     public Task SaveAsync(AppSettings settings, CancellationToken token = default) => JsonFile.WriteAsync(SettingsPath, settings, token);
 
     private string CodePath(ServerProfile profile)

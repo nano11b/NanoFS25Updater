@@ -8,10 +8,17 @@ using NanoFS25Updater.Core;
 
 namespace NanoFS25Updater.Infrastructure;
 
-public enum Platform { Steam, Giants, Epic, Xbox }
-public sealed record GameInstallation(string Directory, string? Executable, Platform Platform, string? LaunchUri)
+public enum Platform { Steam, Giants, Epic, Xbox, MicrosoftStore }
+public sealed record GameInstallation(string Directory, string? Executable, Platform Platform, string? LaunchUri, string? Version = null)
 {
     public string Method => LaunchUri ?? Executable ?? Platform.ToString();
+    public string PlatformName => Platform switch
+    {
+        Platform.MicrosoftStore => "Microsoft Store",
+        Platform.Giants => "GIANTS",
+        _ => Platform.ToString()
+    };
+    public bool PlatformLaunchPreferred => Platform is Platform.Xbox or Platform.MicrosoftStore && LaunchUri is null;
 }
 public sealed record GameProfile(string Directory, string SettingsFile, string? ModsDirectory, bool Override, bool Writable, long? FreeBytes, string? Error);
 
@@ -108,6 +115,49 @@ public sealed partial class GameDiscovery
             var xbox = Path.Combine(drive.RootDirectory.FullName, "XboxGames", "Farming Simulator 25", "Content");
             if (FromDirectory(xbox, Platform.Xbox) is { } game) result.Add(game);
         }
+
+        DiscoverStore(result);
+    }
+
+    [SupportedOSPlatform("windows")]
+    private static void DiscoverStore(List<GameInstallation> result)
+    {
+        var roots = new[]
+        {
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "WindowsApps"),
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "ModifiableWindowsApps")
+        };
+        foreach (var root in roots)
+        {
+            try
+            {
+                if (!Directory.Exists(root)) continue;
+                FileSafety.RejectLinks(root);
+                foreach (var directory in Directory.EnumerateDirectories(root).Take(400))
+                {
+                    var name = Path.GetFileName(directory);
+                    if (name.Contains("FarmingSimulator", StringComparison.OrdinalIgnoreCase)
+                        || name.Contains("Farming Simulator 25", StringComparison.OrdinalIgnoreCase))
+                    {
+                        if (FromDirectory(directory, Platform.MicrosoftStore) is { } game) result.Add(game);
+                        var content = Path.Combine(directory, "Content");
+                        if (FromDirectory(content, Platform.MicrosoftStore) is { } nested) result.Add(nested);
+                    }
+                }
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or UpdaterException) { }
+        }
+    }
+
+    public static Platform Classify(string directory, Platform platform)
+    {
+        if (platform is Platform.Steam or Platform.Epic) return platform;
+        var normalized = directory.Replace('/', '\\');
+        if (normalized.Contains(@"\XboxGames\", StringComparison.OrdinalIgnoreCase)) return Platform.Xbox;
+        if (normalized.Contains(@"\WindowsApps\", StringComparison.OrdinalIgnoreCase)
+            || normalized.Contains(@"\ModifiableWindowsApps\", StringComparison.OrdinalIgnoreCase))
+            return Platform.MicrosoftStore;
+        return platform;
     }
 
     public static GameInstallation? FromDirectory(string? directory, Platform platform = Platform.Giants, string? launch = null)
@@ -119,10 +169,12 @@ public sealed partial class GameDiscovery
             var exe = new[] { Path.Combine(full, GameName + ".exe"), Path.Combine(full, "x64", GameName + "Game.exe") }
                 .FirstOrDefault(File.Exists);
             if (exe is null) return null;
+            var version = GameVersion.Read(exe);
             if (platform == Platform.Giants && File.Exists(Path.Combine(full, "steam_api64.dll"))
                 && Directory.GetParent(full)?.Parent?.Name.Equals("steamapps", StringComparison.OrdinalIgnoreCase) == true)
-                return new(full, exe, Platform.Steam, $"steam://rungameid/{SteamId}");
-            return new(full, exe, platform, launch);
+                return new(full, exe, Platform.Steam, $"steam://rungameid/{SteamId}", version);
+            platform = Classify(full, platform);
+            return new(full, exe, platform, launch, version);
         }
         catch (Exception ex) when (ex is ArgumentException or IOException or UnauthorizedAccessException) { return null; }
     }
