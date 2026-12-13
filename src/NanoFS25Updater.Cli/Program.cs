@@ -69,14 +69,24 @@ try
     {
         case "detect":
             Print(new { installations, profiles, selected = profile, gameRunning = GameDiscovery.IsRunning() },
-                $"Game  {installations.FirstOrDefault()?.Directory ?? "Not detected"}\nSettings  {profile.SettingsFile}\nMods  {profile.ModsDirectory ?? "Unavailable"}\n{profile.Error}");
+                $"Game  {installations.FirstOrDefault()?.Directory ?? "Not detected"}\nPlatform  {installations.FirstOrDefault()?.PlatformName ?? "Not detected"}\nInstalled version  {installations.FirstOrDefault()?.Version ?? "Unavailable"}\nSettings  {profile.SettingsFile}\nMods  {profile.ModsDirectory ?? "Unavailable"}\n{profile.Error}");
             return 0;
         case "status":
         case "server":
         case "live-check":
         {
             var server = updater.Server(settings);
-            var snapshot = await server.GetSnapshotAsync(token);
+            ServerSnapshot snapshot;
+            try { snapshot = await server.GetSnapshotAsync(token); }
+            catch (IOException) when (args[0] == "status")
+            {
+                if (await ManifestStore.ReadAsync(state.DirectoryPath, settings.Server, token) is not { } cached) throw;
+                Print(new { offline = true, cached.Name, cached.Game, cached.Version, cached.Map, cached.Players, cached.Slots,
+                    cached.CheckedAt, cached.ManifestAvailable, ModCount = cached.Mods.Count },
+                    $"Offline · last successful check {cached.CheckedAt.LocalDateTime:g} · {cached.Name} · {cached.Mods.Count} entries");
+                return 2;
+            }
+            if (args[0] == "status") await ManifestStore.WriteAsync(state.DirectoryPath, settings.Server, snapshot, token);
             var catalog = args[0] is "server" or "live-check" ? await server.GetDownloadsAsync(token) : null;
             var result = new { snapshot.Name, snapshot.Game, snapshot.Version, snapshot.Map, snapshot.Players, snapshot.Slots,
                 snapshot.DayTime, snapshot.ManifestAvailable, ModCount = snapshot.Mods.Count, Download = catalog?.Capabilities };
@@ -143,7 +153,22 @@ try
             }
             else
             {
-                plan = await sync.CheckAsync(token, force: args[0] == "verify");
+                try
+                {
+                    plan = await sync.CheckAsync(token, force: args[0] == "verify");
+                    await ManifestStore.WriteAsync(state.DirectoryPath, settings.Server, plan.Server, token);
+                }
+                catch (IOException)
+                {
+                    if (await ManifestStore.ReadAsync(state.DirectoryPath, settings.Server, token) is not { } cached) throw;
+                    plan = await sync.CompareSnapshotAsync(cached, token, force: args[0] == "verify");
+                    log.Write("offline", "Compared local archives against the cached server manifest.");
+                    Print(new { offline = true, ready = false, CheckedAt = plan.Server.CheckedAt, plan.PendingBytes,
+                        Mods = plan.Mods.Select(m => new { m.FileName, m.Name, m.LocalVersion, m.ServerVersion, m.Size, m.State, m.SourceMatched }) },
+                        $"Offline · last successful check {plan.Server.CheckedAt.LocalDateTime:g} · {plan.Compatible}/{plan.Required} ZIPs matched the cached list\n"
+                        + string.Join(Environment.NewLine, plan.Mods.Select(m => $"{m.State,-24} {m.FileName}")));
+                    return 2;
+                }
                 log.Write("check", "Compared local archives against the server.");
             }
             string summary = $"{plan.Server.Name} · {plan.Compatible}/{plan.Required} ZIPs verified"

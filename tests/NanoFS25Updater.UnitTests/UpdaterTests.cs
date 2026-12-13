@@ -56,6 +56,10 @@ public sealed class UpdaterTests : IDisposable
         var manual = NewDirectory("Other Library");
         File.WriteAllText(Path.Combine(manual, GameDiscovery.GameName + ".exe"), "");
         Assert.Equal(manual, GameDiscovery.FromDirectory(manual)?.Directory);
+        Assert.Equal(Platform.Xbox, GameDiscovery.Classify(Path.Combine("D:", "XboxGames", "Farming Simulator 25", "Content"), Platform.Giants));
+        Assert.Equal(Platform.MicrosoftStore, GameDiscovery.Classify(Path.Combine("C:", "Program Files", "WindowsApps", "FarmingSimulator25"), Platform.Giants));
+        Assert.Equal(Platform.Steam, GameDiscovery.Classify(manual, Platform.Steam));
+        Assert.Null(GameVersion.Read(Path.Combine(manual, GameDiscovery.GameName + ".exe")));
         if (OperatingSystem.IsWindows())
         {
             var secondary = DriveInfo.GetDrives().FirstOrDefault(d => d.DriveType == DriveType.Fixed
@@ -132,10 +136,16 @@ public sealed class UpdaterTests : IDisposable
         var remote = new RemoteMod("FS25_Test", "Test", "1.0.0.0", expected, "GIANTS-MD5", "FS25_Test.zip");
         Assert.Equal(ModStatus.UpToDate, Comparison.Compare(remote, mod));
         Assert.Equal(ModStatus.ChecksumMismatch, Comparison.Compare(remote with { ServerHash = new string('a', 32) }, mod));
-        Assert.Equal(ModStatus.Outdated, Comparison.Compare(remote with { Version = "2.0.0.0" }, mod));
-        Assert.Equal(ModStatus.VersionMismatch, Comparison.Compare(remote with { Version = "0.1.0.0" }, mod));
+        Assert.Equal(ModStatus.Outdated, Comparison.Compare(remote with { Version = "2.0.0.0", ServerHash = new string('b', 32) }, mod));
+        Assert.Equal(ModStatus.VersionMismatch, Comparison.Compare(remote with { Version = "0.1.0.0", ServerHash = new string('b', 32) }, mod));
+        Assert.Equal(ModStatus.UpToDate, Comparison.Compare(remote with { Version = "1.0.0" }, mod));
+        Assert.Equal(ModStatus.Outdated, Comparison.Compare(remote with { Version = "1.0.0.1", ServerHash = new string('b', 32) }, mod with { Version = "1.0" }));
         Assert.Equal(ModStatus.UnableToVerify, Comparison.Compare(remote with { Algorithm = null }, mod));
         Assert.Equal(ModStatus.Missing, Comparison.Compare(remote, null));
+        Assert.True(ModVersions.Equivalent("1.0", "1.0.0.0"));
+        Assert.True(ModVersions.TryCompare("1.2.3.4.5", "1.2.3.4.6", out var order) && order < 0);
+        Assert.Contains("older", ModVersions.DescribeGameVersion("1.2.0.0", "1.3.0.0"));
+        Assert.Null(ModVersions.DescribeGameVersion("1.25.1", "1.25.1.0"));
     }
 
     [Fact]
@@ -235,6 +245,118 @@ public sealed class UpdaterTests : IDisposable
                 Content = new StringContent("<Server game='Farming Simulator 25'><Mods/></Server>")
             });
         }
+    }
+
+    [Fact]
+    public async Task CorruptSettingsArePreservedAndReplacedWithDefaults()
+    {
+        var state = new AppState(NewDirectory("settings"));
+        await File.WriteAllTextAsync(state.SettingsPath, "{not-json");
+        var loaded = await state.LoadAsync();
+        Assert.Equal("Dark", loaded.Theme);
+        Assert.True(File.Exists(state.SettingsPath + ".invalid"));
+        await state.SaveAsync(loaded with { Theme = "Light", Download = new DownloadOptions(99, -4, true) });
+        var normalized = await state.LoadAsync();
+        Assert.Equal("Light", normalized.Theme);
+        Assert.Equal(2, normalized.Download.Concurrency);
+        Assert.Equal(0, normalized.Download.LimitKiBPerSecond);
+    }
+
+    [Fact]
+    public async Task TransientServerReadsRetryAndThenSucceed()
+    {
+        int calls = 0;
+        using var client = new HttpClient(new StatusHandler(() =>
+        {
+            calls++;
+            return calls < 3
+                ? new HttpResponseMessage(System.Net.HttpStatusCode.ServiceUnavailable)
+                : new HttpResponseMessage(System.Net.HttpStatusCode.OK) { Content = new StringContent("<Server/>") };
+        }));
+        var bytes = await new ServerHttp(client).ReadAsync(new Uri("https://fixture.test/stats"), 1024, Token);
+        Assert.Equal(3, calls);
+        Assert.Equal("<Server/>", Encoding.UTF8.GetString(bytes));
+    }
+
+    [Fact]
+    public void ChildPathsStayInsideTheSelectedDirectory()
+    {
+        var directory = NewDirectory("child");
+        var path = FileSafety.Child(directory, "FS25_Test.zip");
+        Assert.Equal(Path.Combine(Path.GetFullPath(directory), "FS25_Test.zip"), path);
+        Assert.Throws<UpdaterException>(() => FileSafety.Child(directory, "../escape.zip"));
+    }
+
+    [Fact]
+    public void ReadsProductVersionFromAPortableExecutable()
+    {
+        var file = Path.Combine(NewDirectory("pe"), "versioned.exe");
+        WriteVersionedExecutable(file, 1, 25, 1, 0);
+        Assert.Equal("1.25.1.0", GameVersion.Read(file));
+    }
+
+    private sealed class StatusHandler(Func<HttpResponseMessage> respond) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
+            Task.FromResult(respond());
+    }
+
+    private static void WriteVersionedExecutable(string path, ushort major, ushort minor, ushort build, ushort revision)
+    {
+        // Minimal PE32 with one resource section containing VS_FIXEDFILEINFO.
+        using var stream = new MemoryStream();
+        using var writer = new BinaryWriter(stream);
+        var image = new byte[0x600];
+        image[0] = (byte)'M';
+        image[1] = (byte)'Z';
+        BitConverter.GetBytes(0x80).CopyTo(image, 0x3C);
+        image[0x80] = (byte)'P';
+        image[0x81] = (byte)'E';
+        BitConverter.GetBytes((ushort)1).CopyTo(image, 0x86);
+        BitConverter.GetBytes((ushort)0xE0).CopyTo(image, 0x94);
+        BitConverter.GetBytes((ushort)0x10B).CopyTo(image, 0x98);
+        BitConverter.GetBytes(0x2000u).CopyTo(image, 0x98 + 112);
+        BitConverter.GetBytes(0x200u).CopyTo(image, 0x98 + 116);
+        int section = 0x98 + 0xE0;
+        BitConverter.GetBytes(0x200u).CopyTo(image, section + 8);
+        BitConverter.GetBytes(0x2000u).CopyTo(image, section + 12);
+        BitConverter.GetBytes(0x200u).CopyTo(image, section + 16);
+        BitConverter.GetBytes(0x200u).CopyTo(image, section + 20);
+
+        int resource = 0x200;
+        BitConverter.GetBytes((ushort)1).CopyTo(image, resource + 14);
+        BitConverter.GetBytes(16u).CopyTo(image, resource + 16);
+        BitConverter.GetBytes(0x80000000u | 0x20).CopyTo(image, resource + 20);
+        BitConverter.GetBytes((ushort)1).CopyTo(image, resource + 0x20 + 14);
+        BitConverter.GetBytes(1u).CopyTo(image, resource + 0x20 + 16);
+        BitConverter.GetBytes(0x80000000u | 0x40).CopyTo(image, resource + 0x20 + 20);
+        BitConverter.GetBytes((ushort)1).CopyTo(image, resource + 0x40 + 14);
+        BitConverter.GetBytes(0x409u).CopyTo(image, resource + 0x40 + 16);
+        BitConverter.GetBytes(0x60u).CopyTo(image, resource + 0x40 + 20);
+        BitConverter.GetBytes(0x2000u + 0x80).CopyTo(image, resource + 0x60);
+        BitConverter.GetBytes(64u).CopyTo(image, resource + 0x64);
+
+        int info = resource + 0x80;
+        BitConverter.GetBytes(0xFEEF04BDu).CopyTo(image, info);
+        BitConverter.GetBytes(((uint)major << 16) | minor).CopyTo(image, info + 8);
+        BitConverter.GetBytes(((uint)build << 16) | revision).CopyTo(image, info + 12);
+        BitConverter.GetBytes(((uint)major << 16) | minor).CopyTo(image, info + 16);
+        BitConverter.GetBytes(((uint)build << 16) | revision).CopyTo(image, info + 20);
+        File.WriteAllBytes(path, image);
+        _ = writer;
+        _ = stream;
+    }
+
+    [Fact]
+    public async Task ManifestCacheRoundTripsTheLastSuccessfulSnapshot()
+    {
+        var data = NewDirectory("manifest-state");
+        var profile = new ServerProfile { BaseUrl = new Uri("https://fixture.test") };
+        var snapshot = GiantsProvider.Parse("<Server name='Cached Farm'><Mods/></Server>"u8.ToArray(), "fallback");
+        await ManifestStore.WriteAsync(data, profile, snapshot);
+        var cached = await ManifestStore.ReadAsync(data, profile);
+        Assert.Equal("Cached Farm", cached?.Name);
+        Assert.Equal(ManifestStore.PathFor(data, profile), ManifestStore.PathFor(data, profile));
     }
 
     [Fact]

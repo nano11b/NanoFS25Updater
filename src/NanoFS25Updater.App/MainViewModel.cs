@@ -85,6 +85,9 @@ public sealed partial class MainViewModel : ObservableObject
     [ObservableProperty] private string mapName = "Waiting for server";
     [ObservableProperty] private string players = "—";
     [ObservableProperty] private string gameVersion = "—";
+    [ObservableProperty] private string localGameVersion = "—";
+    [ObservableProperty] private string gameVersionNote = "";
+    private bool _offline;
     [ObservableProperty] private string inGameTime = "—";
     [ObservableProperty] private string lastCheck = "Never";
     [ObservableProperty] private string lastSync = "Never";
@@ -165,7 +168,17 @@ public sealed partial class MainViewModel : ObservableObject
         Connection = "Checking";
         Message = "Checking the dedicated server…";
         var server = _updater.Server(_settings);
-        var snapshot = await server.GetSnapshotAsync(token);
+        ServerSnapshot snapshot;
+        try
+        {
+            snapshot = await server.GetSnapshotAsync(token);
+            _offline = false;
+        }
+        catch (IOException)
+        {
+            if (await ShowCachedAsync(token)) return;
+            throw;
+        }
         SetSnapshot(snapshot, true);
         Schedule();
         await SaveManifestAsync(snapshot, token);
@@ -213,6 +226,7 @@ public sealed partial class MainViewModel : ObservableObject
         MapName = snapshot.Map ?? "Map unavailable";
         Players = snapshot.Players is { } count ? $"{count} / {snapshot.Slots?.ToString() ?? "?"}" : "Unavailable";
         GameVersion = snapshot.Version ?? "Unavailable";
+        UpdateGameVersionNote();
         LastCheck = snapshot.CheckedAt.LocalDateTime.ToString("g");
         if (double.TryParse(snapshot.DayTime, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture,
             out var time) && time is >= 0 and < 86_400_000) InGameTime = TimeSpan.FromMilliseconds(time).ToString(@"hh\:mm");
@@ -267,6 +281,7 @@ public sealed partial class MainViewModel : ObservableObject
             : Connection == "Check failed" ? "Server unreachable"
             : _syncFailed ? "Synchronization failed"
             : _plan is null || !_plan.Server.ManifestAvailable || _snapshot?.Fingerprint != _plan.Server.Fingerprint ? "Verification incomplete"
+            : _offline ? "Offline · last check shown"
             : _plan.Ready && Connection == "Feed responding" ? "Ready to play"
             : _plan.Mods.Any(m => m.NeedsDownload) ? "Updates required" : "Verification incomplete";
     }
@@ -336,7 +351,7 @@ public sealed partial class MainViewModel : ObservableObject
             if (now >= _nextFull)
             {
                 await CheckAsync();
-                if (_settings.AutoSync && !_failed && !GameDiscovery.IsRunning() && _plan?.Mods.Any(m => m.NeedsDownload) == true)
+                if (_settings.AutoSync && !_failed && !_offline && _settings.SetupComplete && !GameDiscovery.IsRunning() && _plan?.Mods.Any(m => m.NeedsDownload) == true)
                     await SyncAsync();
             }
             else if (Page == "Dashboard" && now >= _nextStatus)
@@ -377,30 +392,37 @@ public sealed partial class MainViewModel : ObservableObject
             _ => true
         });
 
-    private string ManifestCache
-    {
-        get
-        {
-            var origin = _settings.Server.BaseUrl.GetLeftPart(UriPartial.Authority);
-            var bytes = System.Text.Encoding.UTF8.GetBytes(_settings.Server.Id + "\n" + origin);
-            var key = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(bytes))[..24];
-            return Path.Combine(_state.DirectoryPath, "manifests", key + ".json");
-        }
-    }
-
-    private async Task<ServerSnapshot?> ReadPreviousManifestAsync()
-    {
-        try { return await JsonFile.ReadAsync<ServerSnapshot>(ManifestCache); }
-        catch (Exception ex) when (ex is IOException or System.Text.Json.JsonException or UpdaterException)
-        { _log.Write("manifest", "The saved manifest could not be read."); return null; }
-    }
+    private async Task<ServerSnapshot?> ReadPreviousManifestAsync() =>
+        await ManifestStore.ReadAsync(_state.DirectoryPath, _settings.Server);
 
     private async Task SaveManifestAsync(ServerSnapshot snapshot, CancellationToken token)
     {
-        if (!snapshot.ManifestAvailable) return;
-        try { await JsonFile.WriteAsync(ManifestCache, snapshot, token); }
+        try { await ManifestStore.WriteAsync(_state.DirectoryPath, _settings.Server, snapshot, token); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or UpdaterException)
         { _log.Write("manifest", "The server manifest could not be cached."); }
+    }
+
+    private async Task<bool> ShowCachedAsync(CancellationToken token)
+    {
+        var cached = await ManifestStore.ReadAsync(_state.DirectoryPath, _settings.Server, token);
+        if (cached is null) return false;
+        _offline = true;
+        SetSnapshot(cached, false);
+        Connection = "Offline · last successful check";
+        LastCheck = cached.CheckedAt.LocalDateTime.ToString("g") + " (cached)";
+        if (_profile is { Error: null, ModsDirectory: not null })
+        {
+            var plan = await Task.Run(() => CreateSync().CompareSnapshotAsync(cached, token), token);
+            SetPlan(plan);
+        }
+        Message = "The server could not be reached. Showing the last successful check. Synchronization stays disabled until the server responds.";
+        _log.Write("offline", "Server check failed. Cached manifest was shown.");
+        return true;
+    }
+
+    private void UpdateGameVersionNote()
+    {
+        GameVersionNote = ModVersions.DescribeGameVersion(LocalGameVersion is "—" or "Unavailable" ? null : LocalGameVersion, _snapshot?.Version) ?? "";
     }
 
     private Synchronizer CreateSync()

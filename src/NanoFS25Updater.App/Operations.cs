@@ -26,6 +26,7 @@ public sealed partial class MainViewModel
         {
             await RunAsync(async token =>
             {
+                if (_offline) throw new UpdaterException("Synchronization needs a live server check. The last successful check is shown because the server could not be reached.");
                 Message = "Preparing to synchronize server mods…";
                 if (_settings.Server.ModsDirectory is null &&
                     (Empty(ProfilePath) ?? (_profile is { Error: null } ? _profile.SettingsFile : null)) is { } selected)
