@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Reorganized Settings into game installation, profile, mods directory, server, and advanced sections, with unsaved-change tracking and a status-feed connection test.
+
 ## 1.1.0
 
 - Compared multi-part mod versions by numeric segments, treating omitted trailing parts as zero.

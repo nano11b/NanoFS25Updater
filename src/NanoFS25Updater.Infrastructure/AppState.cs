@@ -209,6 +209,12 @@ public sealed class UpdaterServices(AppState state, ServerHttp http, TransferCli
         _ => throw new UpdaterException("The configured server provider is unavailable.")
     };
 
+    public IServerProvider Probe(ServerProfile profile, string? feedCode) => profile.Provider.ToLowerInvariant() switch
+    {
+        "giants" => new GiantsProvider(profile, http, feedCode),
+        _ => throw new UpdaterException("The configured server provider is unavailable.")
+    };
+
     public Synchronizer Sync(AppSettings settings, string modsDirectory, GameInstallation? game = null, GameProfile? profile = null) =>
         new(Server(settings), transfer, inventory, SyncPaths.Create(modsDirectory, state.DirectoryPath, settings.Server),
             GameDiscovery.IsRunning, log.Write, () => DlcDiscovery.Read(game, profile));

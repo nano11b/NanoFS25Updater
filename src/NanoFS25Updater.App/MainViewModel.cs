@@ -111,6 +111,35 @@ public sealed partial class MainViewModel : ObservableObject
     [ObservableProperty] private ModComparison? selectedMod;
     [ObservableProperty] private BackupRecord? selectedBackup;
     [ObservableProperty] private string serverCapability = "Check the server to discover public download routes.";
+    [ObservableProperty] private bool hasUnsavedSettings;
+    [ObservableProperty] private bool settingsActionsEnabled = true;
+    [ObservableProperty] private bool settingsStatusFailed;
+    [ObservableProperty] private string settingsStatus = "";
+    [ObservableProperty] private string gameDetectionStatus = "Not checked";
+    [ObservableProperty] private string detectedGamePath = "";
+    [ObservableProperty] private bool showDetectedGamePath;
+    [ObservableProperty] private string profileDetectionStatus = "Not checked";
+    [ObservableProperty] private string configurationFilePath = "";
+    [ObservableProperty] private string configurationFileDisplay = "Not available";
+    [ObservableProperty] private string activeModsPath = "";
+    [ObservableProperty] private string activeModsDisplay = "Not available";
+    [ObservableProperty] private string modsDetectionStatus = "Not checked";
+    [ObservableProperty] private string storageFreeSpace = "Unknown";
+    [ObservableProperty] private string storageProfile = "Not selected";
+    [ObservableProperty] private string storageAccess = "Unchecked";
+    [ObservableProperty] private string storageWrite = "Unchecked";
+    [ObservableProperty] private string settingsProtocol = "Not set";
+    [ObservableProperty] private string settingsConnectionStatus = "Not tested";
+    [ObservableProperty] private string settingsConnectionDetail = "The server has not been checked.";
+    [ObservableProperty] private bool settingsAddressInvalid;
+    [ObservableProperty] private string settingsAddressError = "";
+    [ObservableProperty] private bool canOpenGame;
+    [ObservableProperty] private bool canOpenProfile;
+    [ObservableProperty] private bool canOpenMods;
+    private bool _loadingSettings;
+    private bool _writeChecked;
+    private bool _connectionTested;
+    private string? _settingsBaseline;
 
     public string Transport => _settings.Server.CommunityFeed is not null ? "Server status over HTTPS · mod downloads over HTTP"
         : _settings.Server.BaseUrl.Scheme == "https" ? "HTTPS with certificate validation"
@@ -147,6 +176,7 @@ public sealed partial class MainViewModel : ObservableObject
     [RelayCommand] private void Navigate(string? next)
     {
         if (string.IsNullOrWhiteSpace(next)) return;
+        if (Page == "Settings" && next != "Settings" && !ConfirmLeaveSettings()) return;
         Page = next;
         if (next == "Setup") { WizardStep = 0; SetWizard(); }
         if (next == "Activity") RefreshActivity();
@@ -291,6 +321,7 @@ public sealed partial class MainViewModel : ObservableObject
         if (Busy) return;
         using var work = new CancellationTokenSource();
         Busy = true;
+        SettingsActionsEnabled = false;
         _work = work;
         _failed = false;
         SetReadiness();
@@ -322,7 +353,7 @@ public sealed partial class MainViewModel : ObservableObject
                 SendNotification("Synchronization failed", Message);
             }
         }
-        finally { Busy = false; _work = null; SetReadiness(); }
+        finally { Busy = false; _work = null; SettingsActionsEnabled = true; SetReadiness(); RefreshSaveState(); }
     }
 
     private void Fail(Exception error, string fallback)
@@ -374,6 +405,17 @@ public sealed partial class MainViewModel : ObservableObject
     {
         _nextStatus = DateTimeOffset.UtcNow.AddSeconds(_settings.Server.StatsSeconds);
         _nextFull = DateTimeOffset.UtcNow.AddSeconds(_settings.Server.ManifestSeconds);
+    }
+
+    partial void OnBusyChanged(bool value)
+    {
+        SettingsActionsEnabled = !value;
+        RefreshSaveState();
+    }
+
+    partial void OnConnectionChanged(string value)
+    {
+        if (!_connectionTested) ShowSavedConnectionStatus();
     }
 
     partial void OnSearchChanged(string value) => Mods.Refresh();
