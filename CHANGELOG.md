@@ -2,10 +2,13 @@
 
 ## Unreleased
 
-- Reorganized Settings into game installation, profile, mods directory, server, and advanced sections, with unsaved-change tracking and a status-feed connection test.
+## 1.1.1
+
+- Fixed Settings closing the application by declaring the shared text styles before the Settings styles that use them.
 
 ## 1.1.0
 
+- Reorganized Settings into game installation, profile, mods directory, server, and advanced sections, with unsaved-change tracking and a status-feed connection test.
 - Compared multi-part mod versions by numeric segments, treating omitted trailing parts as zero.
 - Treated a matching archive checksum as up to date even when the version text is formatted differently.
 - Read the installed game version from the executable version resource and warned when it differs from the server version.

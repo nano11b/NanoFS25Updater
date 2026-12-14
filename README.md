@@ -1,6 +1,6 @@
 # Nano’s Easy Updater for FS25 Servers
 
-Seven Labs · 1.1.0 · Windows x64
+Seven Labs · 1.1.1 · Windows x64
 
 Nano’s FS25 Updater prepares your installed game to join a dedicated Farming Simulator 25 server. It locates the active mods directory, compares the server’s active list to local ZIPs, downloads required files, verifies their original bytes, and backs up replaced archives. The default profile is **Impulse101 - NYC**.
 
@@ -30,7 +30,7 @@ dotnet test tests/NanoFS25Updater.UnitTests/NanoFS25Updater.UnitTests.csproj -c 
 dotnet test tests/NanoFS25Updater.IntegrationTests/NanoFS25Updater.IntegrationTests.csproj -c Release
 ```
 
-The release script also needs an installed Inno Setup compiler. The two release packages and digest file are placed in `artifacts/v1.1.0`.
+The release script also needs an installed Inno Setup compiler. The two release packages and digest file are placed in `artifacts/v1.1.1`.
 
 - [Architecture and provider contracts](docs/ARCHITECTURE.md)
 - [Development and testing](docs/DEVELOPMENT.md)
