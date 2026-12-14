@@ -10,6 +10,15 @@
     <SolidColorBrush x:Key="StatusBrush" Color="#E8F0E4"/>
     <SolidColorBrush x:Key="Gold" Color="#98631B"/>
     <SolidColorBrush x:Key="ErrorBrush" Color="#9B2C2C"/>
+    <BooleanToVisibilityConverter x:Key="Visible"/>
+    <Style TargetType="TextBlock">
+        <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
+        <Setter Property="TextWrapping" Value="Wrap"/>
+    </Style>
+    <Style x:Key="Subtle" TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+        <Setter Property="Foreground" Value="{DynamicResource Muted}"/>
+        <Setter Property="FontSize" Value="13"/>
+    </Style>
     <Style x:Key="StatusChip" TargetType="Border">
         <Setter Property="Background" Value="{DynamicResource StatusBrush}"/>
         <Setter Property="CornerRadius" Value="8"/>
@@ -48,15 +57,6 @@
                 <Setter Property="BorderThickness" Value="1.5"/>
             </DataTrigger>
         </Style.Triggers>
-    </Style>
-    <BooleanToVisibilityConverter x:Key="Visible"/>
-    <Style TargetType="TextBlock">
-        <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
-        <Setter Property="TextWrapping" Value="Wrap"/>
-    </Style>
-    <Style x:Key="Subtle" TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
-        <Setter Property="Foreground" Value="{DynamicResource Muted}"/>
-        <Setter Property="FontSize" Value="13"/>
     </Style>
     <Style x:Key="Section" TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
         <Setter Property="FontSize" Value="19"/>
