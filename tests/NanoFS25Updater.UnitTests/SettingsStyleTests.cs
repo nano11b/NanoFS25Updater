@@ -29,6 +29,15 @@ public sealed class SettingsStyleTests
         Assert.True(pathText > implicitTextBlock, "PathText must be declared after the implicit TextBlock style.");
         Assert.True(settingsStatus > subtle, "SettingsStatus must be declared after Subtle so the Settings page can resolve its base style.");
         Assert.True(addressInput > settingsInput, "AddressInput must be declared after SettingsInput.");
+        Assert.True(IndexOfKey("StatusBadge") > IndexOfKey("StatusChip"), "StatusBadge must build on StatusChip.");
+        Assert.True(IndexOfKey("Secondary") > IndexOfKey("Action"), "Secondary must be declared after Action.");
+        Assert.True(IndexOfKey("Destructive") > IndexOfKey("Action"), "Destructive must be declared after Action.");
+        Assert.Contains(elements, element => (string?)element.Attribute(xaml + "Key") == "SuccessBrush");
+        Assert.Contains(elements, element => (string?)element.Attribute(xaml + "Key") == "WarningBrush");
+        Assert.Contains(elements, element => (string?)element.Attribute(xaml + "Key") == "InfoBrush");
+        Assert.Contains(elements, element => (string?)element.Attribute(xaml + "Key") == "FocusBrush");
+        Assert.Contains(elements, element => (string?)element.Attribute(xaml + "Key") == "Elevated");
+        Assert.Contains(elements, element => (string?)element.Attribute(xaml + "Key") == "Sidebar");
     }
 
     private static string FindStyles()
