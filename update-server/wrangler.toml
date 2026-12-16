@@ -1,0 +1,17 @@
+name = "nanofs25-updater-updates"
+main = "src/index.js"
+compatibility_date = "2026-12-16"
+workers_dev = true
+
+[[kv_namespaces]]
+binding = "RELEASES"
+id = "5060aabe6a8e43d59c81963a009890e2"
+
+[observability]
+enabled = true
+
+[observability.logs]
+enabled = true
+
+[observability.traces]
+enabled = true

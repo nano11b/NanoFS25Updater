@@ -2,7 +2,10 @@
 
 ## Unreleased
 
+## 1.2.3
+
 - Added an Advanced Settings option for holiday lighting that frames the updater window with animated Christmas lights during December.
+- Enabled signed application auto-updates by default against the Seven Labs update server at `https://updates.seven-labs.com`, shipping the release trust public key with the client.
 
 ## 1.2.2
 

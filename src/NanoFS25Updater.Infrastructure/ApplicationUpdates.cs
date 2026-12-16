@@ -18,12 +18,24 @@ public sealed partial class ApplicationUpdates(AppState state, ServerHttp http, 
     {
         if (settings.Manifest is null) throw new UpdaterException("No Seven Labs application update source has been configured.");
         RequireHttps(settings.Manifest);
-        FileSafety.RejectLinks(TrustKey);
-        if (!File.Exists(TrustKey) || new FileInfo(TrustKey).Length > 16 * 1024)
-            throw new UpdaterException("Install the trusted Seven Labs release public key before checking for application updates.");
+        EnsureTrustAnchor();
         var bytes = await http.ReadAsync(settings.Manifest, 256 * 1024, token);
-        var key = await File.ReadAllTextAsync(TrustKey, token);
-        return Verify(bytes, key, settings.Channel, CurrentVersion);
+        return Verify(bytes, ReleaseTrust.PublicKeyPem, settings.Channel, CurrentVersion);
+    }
+
+    private void EnsureTrustAnchor()
+    {
+        FileSafety.RejectLinks(TrustKey);
+        Directory.CreateDirectory(state.DirectoryPath);
+        var expected = ReleaseTrust.PublicKeyPem.Replace("\r\n", "\n").Trim() + "\n";
+        if (File.Exists(TrustKey))
+        {
+            if (new FileInfo(TrustKey).Length > 16 * 1024)
+                throw new UpdaterException("The local release public key file is invalid.");
+            var existing = File.ReadAllText(TrustKey).Replace("\r\n", "\n").Trim() + "\n";
+            if (existing == expected) return;
+        }
+        File.WriteAllText(TrustKey, expected);
     }
 
     public static Release? Verify(byte[] document, string publicKey, string channel, string currentVersion)
