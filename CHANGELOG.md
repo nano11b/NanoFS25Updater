@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+## 1.2.0
+
+- Expanded the shared dark/light theme with Success, Warning, Info, Focus, Elevated, and Sidebar tokens, plus reusable button, ComboBox, badge, banner, and empty-state styles.
+- Split the shell status header into independent server, sync, download, game install, and application-update labels.
+- Modernized Dashboard, Server, Mod Manager, and Downloads with clearer sections, clickable readiness cards, human-readable sizes, and separate active versus history downloads.
+- Decoded double-encoded GIANTS feed text in server and map names, and ignored untrusted PE product versions such as `10.0.0.0`.
+
 ## 1.1.1
 
 - Fixed Settings closing the application by declaring the shared text styles before the Settings styles that use them.
