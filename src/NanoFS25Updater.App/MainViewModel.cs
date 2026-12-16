@@ -80,6 +80,11 @@ public sealed partial class MainViewModel : ObservableObject
     [ObservableProperty] private bool busy;
     [ObservableProperty] private string message = "Checking your FS25 installation…";
     [ObservableProperty] private string readiness = "Configuration required";
+    [ObservableProperty] private string serverStatus = "Server not checked";
+    [ObservableProperty] private string syncStatus = "Configuration required";
+    [ObservableProperty] private string downloadStatus = "No active downloads";
+    [ObservableProperty] private string gameInstallStatus = "Detecting";
+    [ObservableProperty] private string applicationUpdateStatus = "Application update not checked";
     [ObservableProperty] private string connection = "Unchecked";
     [ObservableProperty] private string serverName = "Impulse101 - NYC";
     [ObservableProperty] private string mapName = "Waiting for server";
@@ -306,14 +311,29 @@ public sealed partial class MainViewModel : ObservableObject
 
     private void SetReadiness()
     {
-        Readiness = _syncing && Busy ? "Synchronization in progress" : GameDiscovery.IsRunning() ? "Game running"
-            : _game is null || _profile is not { Error: null, ModsDirectory: not null } || Connection == "Code required" ? "Configuration required"
+        bool configurationReady = _game is not null && _profile is { Error: null, ModsDirectory: not null } && Connection != "Code required";
+        bool manifestCurrent = _plan is not null && _plan.Server.ManifestAvailable
+            && _snapshot?.Fingerprint == _plan.Server.Fingerprint;
+        bool planReady = _plan?.Ready == true && Connection == "Feed responding";
+        bool needsDownload = _plan?.Mods.Any(m => m.NeedsDownload) == true;
+
+        ServerStatus = AppStatuses.Server(Connection, _offline);
+        SyncStatus = AppStatuses.Sync(_syncing && Busy, _syncFailed, configurationReady, manifestCurrent, planReady, needsDownload, _offline);
+        DownloadStatus = AppStatuses.Downloads(_syncing, Busy, Indeterminate, TransferSummary);
+        GameInstallStatus = AppStatuses.GameInstall(_game is not null, _profile is { Error: null, ModsDirectory: not null }, _profile?.Error);
+        ApplicationUpdateStatus = AppStatuses.ApplicationUpdate(AppUpdateStatus);
+
+        // Compatibility summary for existing callers and the primary header chip.
+        Readiness = GameDiscovery.IsRunning() ? "Game running"
+            : _syncing && Busy ? SyncStatus
+            : !configurationReady ? "Configuration required"
             : Connection == "Check failed" ? "Server unreachable"
-            : _syncFailed ? "Synchronization failed"
-            : _plan is null || !_plan.Server.ManifestAvailable || _snapshot?.Fingerprint != _plan.Server.Fingerprint ? "Verification incomplete"
-            : _offline ? "Offline · last check shown"
-            : _plan.Ready && Connection == "Feed responding" ? "Ready to play"
-            : _plan.Mods.Any(m => m.NeedsDownload) ? "Updates required" : "Verification incomplete";
+            : _syncFailed ? SyncStatus
+            : !manifestCurrent ? SyncStatus
+            : _offline ? SyncStatus
+            : planReady ? SyncStatus
+            : needsDownload ? "Updates required"
+            : SyncStatus;
     }
 
     private async Task RunAsync(Func<CancellationToken, Task> action, bool serverWork = false)

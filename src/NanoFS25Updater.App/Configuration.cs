@@ -627,10 +627,28 @@ public sealed partial class MainViewModel
             using var key = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize");
             dark = key?.GetValue("AppsUseLightTheme") is 0;
         }
+        // Canvas, Sidebar, Surface, Elevated, Ink, Muted, Line, Quiet, Accent, StatusBrush,
+        // Gold, ErrorBrush, SuccessBrush, WarningBrush, InfoBrush, FocusBrush,
+        // PrimaryText, SidebarText, SidebarMuted, NavHover, NavSelected
         var colors = dark
-            ? new[] { "#171E1A", "#202A23", "#EAF0E7", "#AABCAC", "#39463A", "#2C3B2E", "#C3E4AA", "#263D32", "#DDA95A", "#E7A0A0" }
-            : new[] { "#F4F5EF", "#FFFFFF", "#182820", "#566458", "#DCE3D8", "#E7EEE1", "#21523A", "#E8F0E4", "#98631B", "#9B2C2C" };
-        var keys = new[] { "Canvas", "Surface", "Ink", "Muted", "Line", "Quiet", "Accent", "StatusBrush", "Gold", "ErrorBrush" };
+            ? new[]
+            {
+                "#151E19", "#10271E", "#1F2C23", "#293B2E", "#F1F5F2", "#B2C2B7", "#35463A", "#243529",
+                "#285D43", "#263D32", "#E8C36A", "#E57373", "#82C995", "#E9B85D", "#82B5DB", "#E8C36A",
+                "#F5FFF2", "#E0EBE0", "#BBD1BD", "#2F4838", "#355343"
+            }
+            : new[]
+            {
+                "#F4F5EF", "#142A20", "#FFFFFF", "#F7FAF4", "#182820", "#566458", "#DCE3D8", "#E7EEE1",
+                "#21523A", "#E8F0E4", "#98631B", "#9B2C2C", "#2F6B45", "#9A6B1F", "#2F6F8F", "#21523A",
+                "#F5FFF2", "#E0EBE0", "#BBD1BD", "#2F4838", "#355343"
+            };
+        var keys = new[]
+        {
+            "Canvas", "Sidebar", "Surface", "Elevated", "Ink", "Muted", "Line", "Quiet",
+            "Accent", "StatusBrush", "Gold", "ErrorBrush", "SuccessBrush", "WarningBrush", "InfoBrush", "FocusBrush",
+            "PrimaryText", "SidebarText", "SidebarMuted", "NavHover", "NavSelected"
+        };
         for (int i = 0; i < keys.Length; i++)
             Application.Current.Resources[keys[i]] = new SolidColorBrush((Color)ColorConverter.ConvertFromString(colors[i]));
     }

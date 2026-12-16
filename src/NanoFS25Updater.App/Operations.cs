@@ -129,6 +129,7 @@ public sealed partial class MainViewModel
         TransferRevision++;
         TransferSummary = active.Length > 0 ? $"{active.Length} downloading · {Bytes((long)active.Sum(item => item.Speed))}/s"
             : $"{progress.Stage} · {progress.Name}";
+        SetReadiness();
     }
 
     [RelayCommand] private Task ArchiveRowAsync(ModComparison? row)
@@ -235,6 +236,7 @@ public sealed partial class MainViewModel
         {
             var release = await _updates.CheckAsync(_settings.Release, token);
             AppUpdateStatus = release is null ? "This version is current on the selected channel." : $"Version {release.Version} is available.";
+            SetReadiness();
             _log.Write("app-update", AppUpdateStatus);
             if (release is null) return;
             if (!manual) { SendNotification("Application update available", AppUpdateStatus); return; }
@@ -249,6 +251,7 @@ public sealed partial class MainViewModel
         catch (Exception ex) when (ex is IOException or UpdaterException)
         {
             AppUpdateStatus = ex.Message;
+            SetReadiness();
             Message = AppUpdateStatus;
             _log.Write("app-update", AppUpdateStatus);
         }

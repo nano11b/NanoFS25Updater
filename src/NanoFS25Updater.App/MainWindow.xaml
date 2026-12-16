@@ -8,7 +8,7 @@
     <Window.Resources><local:EqualConverter x:Key="Equal"/></Window.Resources>
     <Grid>
         <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-        <Border Background="#142A20">
+        <Border Background="{DynamicResource Sidebar}">
             <Border.Style><Style TargetType="Border"><Setter Property="Width" Value="208"/>
                 <Style.Triggers><DataTrigger Binding="{Binding SidebarExpanded}" Value="False"><Setter Property="Width" Value="64"/></DataTrigger></Style.Triggers>
             </Style></Border.Style>
@@ -17,17 +17,17 @@
                     <StackPanel Orientation="Horizontal" Margin="2,0,0,17" ClipToBounds="True">
                         <Image Source="/Assets/updater.ico" Width="38" Height="38" Margin="0,0,9,0"/>
                         <StackPanel VerticalAlignment="Center" Visibility="{Binding SidebarExpanded, Converter={StaticResource Visible}}">
-                            <TextBlock Text="Nano’s FS25" Foreground="#F0F6EF" FontSize="17" FontWeight="SemiBold"/>
-                            <TextBlock Text="Server Updater" Foreground="#BBD1BD" FontSize="12"/>
+                            <TextBlock Text="Nano’s FS25" Foreground="{DynamicResource SidebarText}" FontSize="17" FontWeight="SemiBold"/>
+                            <TextBlock Text="Server Updater" Foreground="{DynamicResource SidebarMuted}" FontSize="12"/>
                         </StackPanel>
                     </StackPanel>
                     <Button Content="☰" Style="{StaticResource NavButton}" ToolTip="Toggle navigation" AutomationProperties.Name="Toggle navigation"
                             Command="{Binding ToggleSidebarCommand}" Margin="0,0,0,10"/>
                 </StackPanel>
-                <Border DockPanel.Dock="Bottom" Margin="0,10,0,0" Padding="8,10,4,0" BorderThickness="0,1,0,0" BorderBrush="#3A5242"
+                <Border DockPanel.Dock="Bottom" Margin="0,10,0,0" Padding="8,10,4,0" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource Line}"
                         Visibility="{Binding SidebarExpanded, Converter={StaticResource Visible}}">
-                    <StackPanel><TextBlock Text="SEVEN LABS" Foreground="#E8BE69" FontSize="11" FontWeight="SemiBold"/>
-                        <TextBlock Text="{Binding VersionLabel}" Foreground="#BBD1BD" FontSize="12" Margin="0,4,0,0"/>
+                    <StackPanel><TextBlock Text="SEVEN LABS" Foreground="{DynamicResource Gold}" FontSize="11" FontWeight="SemiBold"/>
+                        <TextBlock Text="{Binding VersionLabel}" Foreground="{DynamicResource SidebarMuted}" FontSize="12" Margin="0,4,0,0"/>
                     </StackPanel>
                 </Border>
                 <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
@@ -40,7 +40,7 @@
                                         <MultiBinding Converter="{StaticResource Equal}">
                                             <Binding Path="Name"/><Binding Path="DataContext.Page" RelativeSource="{RelativeSource AncestorType=Window}"/>
                                         </MultiBinding>
-                                    </DataTrigger.Binding><Setter Property="Background" Value="#355343"/><Setter Property="Foreground" Value="#F6E3AE"/></DataTrigger></Style.Triggers>
+                                    </DataTrigger.Binding><Setter Property="Background" Value="{DynamicResource NavSelected}"/><Setter Property="Foreground" Value="{DynamicResource Gold}"/></DataTrigger></Style.Triggers>
                                 </Style></Button.Style>
                                 <StackPanel Orientation="Horizontal">
                                     <TextBlock Text="{Binding Icon}" FontFamily="Segoe MDL2 Assets" Width="22" VerticalAlignment="Center"
@@ -57,14 +57,36 @@
         </Border>
         <Grid Grid.Column="1">
             <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-            <Border Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1" Padding="24,15">
-                <DockPanel>
-                    <Border DockPanel.Dock="Right" Background="{DynamicResource StatusBrush}" Padding="11,6" CornerRadius="12" Margin="8,0,0,0">
-                        <StackPanel Orientation="Horizontal"><Ellipse Fill="{DynamicResource Accent}" Height="7" Width="7" Margin="0,0,7,0"/>
-                            <TextBlock Text="{Binding Readiness}" Foreground="{DynamicResource Accent}" FontSize="12" FontWeight="SemiBold" AutomationProperties.LiveSetting="Polite"/>
-                        </StackPanel>
-                    </Border>
-                    <TextBlock Text="{Binding Page}" FontSize="22" FontWeight="SemiBold" VerticalAlignment="Center"/>
+            <Border Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1" Padding="24,12">
+                <DockPanel LastChildFill="True">
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,0,0">
+                        <Border Style="{StaticResource StatusBadge}" ToolTip="Overall readiness" AutomationProperties.Name="Overall readiness">
+                            <StackPanel Orientation="Horizontal">
+                                <Ellipse Fill="{DynamicResource Accent}" Height="7" Width="7" Margin="0,0,7,0"/>
+                                <TextBlock Text="{Binding Readiness}" Style="{StaticResource StatusBadgeText}" Foreground="{DynamicResource Accent}" AutomationProperties.LiveSetting="Polite"/>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                    <StackPanel>
+                        <TextBlock Text="{Binding Page}" Style="{StaticResource PageTitle}" VerticalAlignment="Center"/>
+                        <WrapPanel Margin="0,8,0,0">
+                            <Border Style="{StaticResource StatusBadge}" ToolTip="Server connectivity">
+                                <TextBlock Text="{Binding ServerStatus}" Style="{StaticResource StatusBadgeText}" Foreground="{DynamicResource InfoBrush}" AutomationProperties.Name="Server status"/>
+                            </Border>
+                            <Border Style="{StaticResource StatusBadge}" ToolTip="Mod synchronization readiness">
+                                <TextBlock Text="{Binding SyncStatus}" Style="{StaticResource StatusBadgeText}" Foreground="{DynamicResource SuccessBrush}" AutomationProperties.Name="Synchronization status"/>
+                            </Border>
+                            <Border Style="{StaticResource StatusBadge}" ToolTip="Download activity">
+                                <TextBlock Text="{Binding DownloadStatus}" Style="{StaticResource StatusBadgeText}" Foreground="{DynamicResource WarningBrush}" AutomationProperties.Name="Download status"/>
+                            </Border>
+                            <Border Style="{StaticResource StatusBadge}" ToolTip="Game installation and mods folder">
+                                <TextBlock Text="{Binding GameInstallStatus}" Style="{StaticResource StatusBadgeText}" Foreground="{DynamicResource Muted}" AutomationProperties.Name="Game installation status"/>
+                            </Border>
+                            <Border Style="{StaticResource StatusBadge}" ToolTip="Application updates">
+                                <TextBlock Text="{Binding ApplicationUpdateStatus}" Style="{StaticResource StatusBadgeText}" Foreground="{DynamicResource Gold}" AutomationProperties.Name="Application update status"/>
+                            </Border>
+                        </WrapPanel>
+                    </StackPanel>
                 </DockPanel>
             </Border>
             <ContentControl Grid.Row="1" Content="{Binding}" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
