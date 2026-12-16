@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added an Advanced Settings option for holiday lighting that frames the updater window with animated Christmas lights during December.
+
 ## 1.2.2
 
 - Fixed startup `NullReferenceException` caused by garbage-collecting temporary transfer `CollectionViewSource` instances, which also closed the app when busy commands refreshed download views.

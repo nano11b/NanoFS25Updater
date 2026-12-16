@@ -7,7 +7,8 @@
         Background="{DynamicResource Canvas}" Foreground="{DynamicResource Ink}">
     <Window.Resources><local:EqualConverter x:Key="Equal"/></Window.Resources>
     <Grid>
-        <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+        <Grid>
+            <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
         <Border Background="{DynamicResource Sidebar}">
             <Border.Style><Style TargetType="Border"><Setter Property="Width" Value="208"/>
                 <Style.Triggers><DataTrigger Binding="{Binding SidebarExpanded}" Value="False"><Setter Property="Width" Value="64"/></DataTrigger></Style.Triggers>
@@ -145,5 +146,9 @@
                 </DockPanel>
             </Border>
         </Grid>
+        </Grid>
+        <local:HolidayLightsOverlay Margin="2"
+            Visibility="{Binding ShowHolidayLights, Converter={StaticResource Visible}}"
+            AutomationProperties.Name="Holiday Christmas lights"/>
     </Grid>
 </Window>

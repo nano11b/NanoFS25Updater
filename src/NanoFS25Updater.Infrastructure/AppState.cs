@@ -21,6 +21,7 @@ public sealed record AppSettings
     public bool AutoCheck { get; init; } = true;
     public bool AutoSync { get; init; }
     public bool Notifications { get; init; } = true;
+    public bool HolidayLights { get; init; }
     public DownloadOptions Download { get; init; } = new();
     public ReleaseSettings Release { get; init; } = new();
 }
