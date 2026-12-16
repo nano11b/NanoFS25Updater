@@ -62,7 +62,9 @@ public sealed partial class MainViewModel
         _loadingSettings = true;
         GameDirectory = _settings.GameDirectory ?? "";
         ProfilePath = _settings.GameProfile ?? "";
-        ServerName = TextNormalization.DecodeEntities(_settings.Server.DisplayName) ?? _settings.Server.DisplayName;
+        ServerName = TextNormalization.DecodeEntities(_settings.Server.DisplayName)
+            ?? _settings.Server.DisplayName
+            ?? "Impulse101 - NYC";
         ServerAddress = _settings.Server.BaseUrl.GetLeftPart(UriPartial.Authority);
         Theme = _settings.Theme;
         Tray = _settings.Tray;

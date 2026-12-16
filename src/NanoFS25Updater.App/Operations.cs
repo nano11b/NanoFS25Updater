@@ -87,11 +87,15 @@ public sealed partial class MainViewModel
         try
         {
             foreach (var row in (await JsonFile.ReadAsync<DownloadRow[]>(HistoryPath) ?? []).TakeLast(350))
-                Transfers.Add(row);
+            {
+                if (row?.Name is { Length: > 0 } && row.Stage is not null)
+                    Transfers.Add(row);
+            }
             TransferRevision++;
             RefreshTransferViews();
         }
-        catch (Exception ex) when (ex is IOException or System.Text.Json.JsonException or UpdaterException)
+        catch (Exception ex) when (ex is IOException or System.Text.Json.JsonException or UpdaterException
+            or NullReferenceException or ArgumentException)
         { _log.Write("download", "Transfer history could not be read."); }
     }
 
@@ -108,8 +112,9 @@ public sealed partial class MainViewModel
 
     public string TransferFor(string name)
     {
-        var row = Transfers.FirstOrDefault(item => item.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
-        return row is null ? "—" : row.Stage == "Downloading" ? $"{row.Progress:0}%" : row.Stage;
+        var row = Transfers.FirstOrDefault(item =>
+            item?.Name is { } existing && existing.Equals(name, StringComparison.OrdinalIgnoreCase));
+        return row is null ? "—" : row.Stage == "Downloading" ? $"{row.Progress:0}%" : row.Stage ?? "—";
     }
 
     private void SetStoppedTransfers(string stage)
@@ -333,7 +338,8 @@ public sealed partial class MainViewModel
             MapStatus = $"Cached · {File.GetLastWriteTime(cache):g}";
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or UpdaterException or NotSupportedException
-            or ArgumentException or System.Runtime.InteropServices.COMException) { MapStatus = "Cached preview unavailable"; }
+            or ArgumentException or NullReferenceException or InvalidOperationException
+            or System.Runtime.InteropServices.COMException) { MapStatus = "Cached preview unavailable"; }
     }
 
     private async Task RefreshMapAsync(IServerProvider server, CancellationToken token)
