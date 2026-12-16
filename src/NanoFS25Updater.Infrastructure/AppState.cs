@@ -23,7 +23,7 @@ public sealed record AppSettings
     public bool Notifications { get; init; } = true;
     public bool HolidayLights { get; init; }
     public DownloadOptions Download { get; init; } = new();
-    public ReleaseSettings Release { get; init; } = new();
+    public ReleaseSettings Release { get; init; } = new(ReleaseTrust.DefaultManifest);
 }
 
 public sealed class AppState
@@ -76,7 +76,11 @@ public sealed class AppState
                 Concurrency = Clamp(download.Concurrency, 1, 6, 2),
                 LimitKiBPerSecond = Clamp(download.LimitKiBPerSecond, 0, 1024 * 1024, 0)
             },
-            Release = release with { Channel = release.Channel is "stable" or "beta" ? release.Channel : "stable" }
+            Release = release with
+            {
+                Manifest = release.Manifest ?? ReleaseTrust.DefaultManifest,
+                Channel = release.Channel is "stable" or "beta" ? release.Channel : "stable"
+            }
         };
     }
 

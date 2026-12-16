@@ -11,11 +11,11 @@ For a public release, sign the app, CLI, and installer with a trusted Seven Labs
 
 ## Signed application updates
 
-Provision an RSA 3072-bit or stronger release-signing key, keeping the private key under release-operator control. Place the PEM-encoded SubjectPublicKeyInfo public key at `release-public.pem` within the user's updater data directory via a trusted provisioning channel. Configure the app’s **Signed manifest HTTPS URL** and channel.
+The production update endpoint is the Cloudflare Worker documented in `update-server/`. Clients default to `https://updates.seven-labs.com/v1/channels/stable/latest.json` and verify envelopes with the embedded Seven Labs release public key (`ReleaseTrust.PublicKeyPem`). The same key is mirrored to `release-public.pem` under the updater data directory for operator visibility.
 
-Host the packaged installer and release manifest at reachable HTTPS endpoints. Use `scripts/New-UpdateManifest.ps1` with the installer, its HTTPS URL, version, channel, notes file, private-key PEM, and output path. The script signs the exact UTF-8 JSON payload inside the envelope. The stable channel rejects prerelease versions. Record the final installer hash after Authenticode signing.
+Keep the RSA 3072-bit (or stronger) release private key under release-operator control. Do not commit it. Host packaged installers on GitHub Releases (or another HTTPS origin allowed by the download redirect policy). Sign the release envelope with `scripts/New-UpdateManifest.ps1`, then write the JSON to the `nanofs25-updater-releases` KV key `channel:stable` or `channel:beta`. The stable channel rejects prerelease versions. Record the final installer hash after Authenticode signing.
 
-The updater delegates replacement to the Inno upgrade wizard. Before an existing file is overwritten, setup saves it in its temporary rollback folder and attempts to restore it if installation fails cleanly. Preserve the last successful signed installer as a recovery route for an interrupted setup process or a release that fails after a successful install. The portable ZIP is updated by extracting a newly verified release to a fresh folder. Signing and a production update endpoint have not been provisioned.
+The updater delegates replacement to the Inno upgrade wizard. Before an existing file is overwritten, setup saves it in its temporary rollback folder and attempts to restore it if installation fails cleanly. Preserve the last successful signed installer as a recovery route for an interrupted setup process or a release that fails after a successful install. The portable ZIP is updated by extracting a newly verified release to a fresh folder.
 
-For GitHub Releases, publish the signed manifest at a stable direct HTTPS URL or use a trusted distribution endpoint. The app accepts bounded HTTPS redirects to GitHub’s standard release asset domains for installers signed into the manifest. The downloaded binary must match the digest in the signed record.
+The app accepts bounded HTTPS redirects to GitHub’s standard release asset domains for installers signed into the manifest. The downloaded binary must match the digest in the signed record.
 

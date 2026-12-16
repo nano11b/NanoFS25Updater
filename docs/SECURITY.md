@@ -14,7 +14,7 @@ The updater runs as the current Windows user. It requires write access only to t
 
 ## Application updates
 
-The app independently validates an RSA-PSS/SHA-256 signed release record against a locally trusted key, checks the recorded product, channel and version, downloads over HTTPS, and verifies the expected SHA-256 before opening the installer. Installation requires user approval. The release public key is a trust anchor. Deploy it from a trusted channel rather than trusting a key provided by the manifest itself.
+The app independently validates an RSA-PSS/SHA-256 signed release record against the embedded Seven Labs release public key, checks the recorded product, channel and version, downloads over HTTPS, and verifies the expected SHA-256 before opening the installer. Installation requires user approval. The release public key is a trust anchor shipped with the application and mirrored to `release-public.pem` in the local data directory. Manifests are fetched from the configured HTTPS update endpoint (default `https://updates.seven-labs.com`); never trust a key supplied by the manifest itself.
 
 SHA256SUMS.txt helps check a file transfer. Windows publisher identity requires an Authenticode signature and trust chain. See the [release process](RELEASE_PROCESS.md).
 
