@@ -89,7 +89,7 @@
                     </StackPanel>
                 </DockPanel>
             </Border>
-            <Border Grid.Row="1" Margin="24,12,24,0" Visibility="{Binding BannerVisible, Converter={StaticResource Visible}}" AutomationProperties.Name="In-app notification">
+            <Border Grid.Row="1" Margin="24,12,24,0" Visibility="{Binding BannerVisible, Converter={StaticResource Visible}}" AutomationProperties.Name="In-app notification" AutomationProperties.LiveSetting="Assertive">
                 <Grid>
                     <Border Style="{StaticResource Banner}" Visibility="{Binding BannerIsInfo, Converter={StaticResource Visible}}">
                         <DockPanel>

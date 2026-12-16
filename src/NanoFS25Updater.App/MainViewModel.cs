@@ -302,26 +302,34 @@ public sealed partial class MainViewModel : ObservableObject
         await RefreshMapAsync(server, token);
     }, serverWork: true);
 
-    [RelayCommand] private Task CheckServerAsync() => RunAsync(async token =>
+    [RelayCommand] private Task CheckServerAsync()
     {
-        Connection = "Checking";
-        var server = _updater.Server(_settings);
-        SetSnapshot(await server.GetSnapshotAsync(token), false);
-        var catalogTask = server.GetDownloadsAsync(token);
-        var careerTask = server.GetSavegameSummaryAsync(token);
-        var vehiclesTask = server.GetSavegameSummaryAsync(token, SavegameSection.Vehicles);
-        var economyTask = server.GetSavegameSummaryAsync(token, SavegameSection.Economy);
-        await Task.WhenAll(catalogTask, careerTask, vehiclesTask, economyTask);
-        var catalog = await catalogTask;
-        var optional = await careerTask;
-        ServerCapability = $"{catalog.Individuals.Count} public ZIP links · "
-            + (catalog.Pack is null ? "No full pack configured" : "Full pack fallback configured");
-        if (optional?.MapTitle is { Length: > 0 } title) ServerCapability += $" · Savegame map {title}";
-        if ((await vehiclesTask)?.VehicleCount is { } vehicles) ServerCapability += $" · {vehicles} savegame vehicles";
-        if ((await economyTask)?.EconomyEntries is { } entries) ServerCapability += $" · {entries} economy entries";
-        Message = "Server status refreshed.";
-        await RefreshMapAsync(server, token);
-    }, serverWork: true);
+        if (Busy)
+        {
+            Message = "Wait for the current operation to finish before checking the server again.";
+            return Task.CompletedTask;
+        }
+        return RunAsync(async token =>
+        {
+            Connection = "Checking";
+            var server = _updater.Server(_settings);
+            SetSnapshot(await server.GetSnapshotAsync(token), false);
+            var catalogTask = server.GetDownloadsAsync(token);
+            var careerTask = server.GetSavegameSummaryAsync(token);
+            var vehiclesTask = server.GetSavegameSummaryAsync(token, SavegameSection.Vehicles);
+            var economyTask = server.GetSavegameSummaryAsync(token, SavegameSection.Economy);
+            await Task.WhenAll(catalogTask, careerTask, vehiclesTask, economyTask);
+            var catalog = await catalogTask;
+            var optional = await careerTask;
+            ServerCapability = $"{catalog.Individuals.Count} public ZIP links · "
+                + (catalog.Pack is null ? "No full pack configured" : "Full pack fallback configured");
+            if (optional?.MapTitle is { Length: > 0 } title) ServerCapability += $" · Savegame map {title}";
+            if ((await vehiclesTask)?.VehicleCount is { } vehicles) ServerCapability += $" · {vehicles} savegame vehicles";
+            if ((await economyTask)?.EconomyEntries is { } entries) ServerCapability += $" · {entries} economy entries";
+            Message = "Server status refreshed.";
+            await RefreshMapAsync(server, token);
+        }, serverWork: true);
+    }
 
     private void SetSnapshot(ServerSnapshot snapshot, bool compare)
     {

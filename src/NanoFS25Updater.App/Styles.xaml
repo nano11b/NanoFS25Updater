@@ -401,9 +401,13 @@
         <Setter Property="HorizontalGridLinesBrush" Value="{DynamicResource Line}"/>
         <Setter Property="EnableRowVirtualization" Value="True"/>
         <Setter Property="EnableColumnVirtualization" Value="True"/>
+        <Setter Property="VirtualizingPanel.IsVirtualizing" Value="True"/>
         <Setter Property="VirtualizingPanel.VirtualizationMode" Value="Recycling"/>
+        <Setter Property="ScrollViewer.CanContentScroll" Value="True"/>
+        <Setter Property="ScrollViewer.IsDeferredScrollingEnabled" Value="True"/>
         <Setter Property="RowHeight" Value="36"/>
         <Setter Property="SelectionMode" Value="Single"/>
+        <Setter Property="KeyboardNavigation.DirectionalNavigation" Value="Contained"/>
     </Style>
     <Style TargetType="DataGridColumnHeader">
         <Setter Property="Background" Value="{DynamicResource Quiet}"/>
