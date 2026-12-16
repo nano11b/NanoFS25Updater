@@ -38,6 +38,9 @@ public sealed class SettingsStyleTests
         Assert.Contains(elements, element => (string?)element.Attribute(xaml + "Key") == "FocusBrush");
         Assert.Contains(elements, element => (string?)element.Attribute(xaml + "Key") == "Elevated");
         Assert.Contains(elements, element => (string?)element.Attribute(xaml + "Key") == "Sidebar");
+        Assert.True(IndexOfKey("EmptyState") > IndexOfKey("Card"), "EmptyState must be declared after Card.");
+        Assert.True(IndexOfKey("WarningBanner") > IndexOfKey("Banner"), "WarningBanner must be declared after Banner.");
+        Assert.True(IndexOfKey("SearchField") > IndexOfKey("SettingsInput"), "SearchField must be declared after SettingsInput.");
     }
 
     private static string FindStyles()

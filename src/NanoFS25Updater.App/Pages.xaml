@@ -180,21 +180,58 @@
     </DataGrid.Columns>
   </DataGrid>
 </StackPanel></ScrollViewer></DataTemplate>
-<DataTemplate x:Key="BackupsPage"><DockPanel Margin="24,20,24,25"><StackPanel DockPanel.Dock="Top"><WrapPanel><Button Content="Restore selected" Command="{Binding RestoreCommand}" Margin="0,0,8,7" Style="{StaticResource Primary}"/><Button Content="Refresh" Command="{Binding LoadBackupsCommand}" Margin="0,0,8,7" /></WrapPanel><TextBlock Text="Restoring a ZIP creates a backup of the file it replaces." Style="{StaticResource Subtle}" Margin="0,2,0,12"/></StackPanel><DataGrid ItemsSource="{Binding Backups}" SelectedItem="{Binding SelectedBackup}" AutomationProperties.Name="Mod backups"><DataGrid.Columns><DataGridTextColumn Header="Filename" Binding="{Binding FileName}" Width="3*"/><DataGridTextColumn Header="Reason" Binding="{Binding Reason}" Width="*"/><DataGridTextColumn Header="Created (UTC)" Binding="{Binding CreatedAt}" Width="200"/></DataGrid.Columns></DataGrid></DockPanel></DataTemplate>
-<DataTemplate x:Key="ActivityPage"><DockPanel Margin="24,20,24,25"><StackPanel DockPanel.Dock="Top"><WrapPanel><Button Content="Refresh activity" Command="{Binding RefreshActivityCommand}" Margin="0,0,8,7" /><Button Content="Export diagnostics" Command="{Binding ExportCommand}" Margin="0,0,8,7" /></WrapPanel></StackPanel><DataGrid ItemsSource="{Binding Activity}" AutomationProperties.Name="Updater activity log"><DataGrid.Columns><DataGridTextColumn Header="Time" Binding="{Binding Time}" Width="185"/><DataGridTextColumn Header="Event" Binding="{Binding Category}" Width="115"/><DataGridTextColumn Header="Details" Binding="{Binding Message}" Width="*"/></DataGrid.Columns></DataGrid></DockPanel></DataTemplate>
+<DataTemplate x:Key="BackupsPage"><DockPanel Margin="24,20,24,25"><StackPanel DockPanel.Dock="Top">
+    <TextBlock Text="Recoverable ZIP replacements for the active mods folder." Style="{StaticResource PageDescription}" Margin="0,0,0,10"/>
+    <WrapPanel>
+      <TextBox Width="220" Style="{StaticResource SearchField}" Text="{Binding BackupSearch, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Search backups" Margin="0,0,8,7"/>
+      <Button Content="Restore selected" Command="{Binding RestoreCommand}" Margin="0,0,8,7" Style="{StaticResource Primary}"/>
+      <Button Content="Refresh" Command="{Binding LoadBackupsCommand}" Margin="0,0,8,7" Style="{StaticResource Secondary}"/>
+      <Button Content="Open backups folder" Command="{Binding OpenLocationCommand}" CommandParameter="backups" Margin="0,0,8,7"/>
+    </WrapPanel>
+    <TextBlock Text="{Binding BackupSummary}" Style="{StaticResource Subtle}" Margin="0,2,0,8"/>
+    <TextBlock Text="Restoring a ZIP creates a backup of the file it replaces." Style="{StaticResource Subtle}" Margin="0,0,0,10"/>
+    <Border Style="{StaticResource EmptyState}" Margin="0,0,0,10" Visibility="{Binding BackupsEmpty, Converter={StaticResource Visible}}">
+      <StackPanel>
+        <TextBlock Text="No backups match this search" Style="{StaticResource EmptyStateTitle}"/>
+        <TextBlock Text="Archive or replace a mod to create a recoverable backup." Style="{StaticResource Subtle}" Margin="0,4,0,0"/>
+      </StackPanel>
+    </Border>
+</StackPanel><DataGrid ItemsSource="{Binding FilteredBackups}" SelectedItem="{Binding SelectedBackup}" AutomationProperties.Name="Mod backups"><DataGrid.Columns><DataGridTextColumn Header="Filename" Binding="{Binding FileName}" Width="3*"/><DataGridTextColumn Header="Reason" Binding="{Binding Reason}" Width="*"/><DataGridTextColumn Header="Size" Binding="{Binding SizeLabel}" Width="90"/><DataGridTextColumn Header="Created" Binding="{Binding CreatedAtLocal}" Width="160"/></DataGrid.Columns></DataGrid></DockPanel></DataTemplate>
+<DataTemplate x:Key="ActivityPage"><DockPanel Margin="24,20,24,25"><StackPanel DockPanel.Dock="Top">
+    <TextBlock Text="Recent updater events with local timestamps." Style="{StaticResource PageDescription}" Margin="0,0,0,10"/>
+    <WrapPanel>
+      <TextBox Width="220" Style="{StaticResource SearchField}" Text="{Binding ActivitySearch, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Search activity" Margin="0,0,8,7"/>
+      <ComboBox Width="140" ItemsSource="{Binding ActivityFilters}" SelectedItem="{Binding ActivityFilter}" AutomationProperties.Name="Filter activity" Margin="0,0,8,7"/>
+      <Button Content="Refresh activity" Command="{Binding RefreshActivityCommand}" Margin="0,0,8,7" Style="{StaticResource Secondary}"/>
+      <Button Content="Copy visible" Command="{Binding CopyActivityCommand}" Margin="0,0,8,7"/>
+      <Button Content="Export diagnostics" Command="{Binding ExportCommand}" Margin="0,0,8,7"/>
+    </WrapPanel>
+    <Border Style="{StaticResource EmptyState}" Margin="0,4,0,10" Visibility="{Binding ActivityEmpty, Converter={StaticResource Visible}}">
+      <StackPanel>
+        <TextBlock Text="No activity matches this filter" Style="{StaticResource EmptyStateTitle}"/>
+        <TextBlock Text="Refresh after checking the server or synchronizing mods." Style="{StaticResource Subtle}" Margin="0,4,0,0"/>
+      </StackPanel>
+    </Border>
+</StackPanel><DataGrid ItemsSource="{Binding FilteredActivity}" AutomationProperties.Name="Updater activity log"><DataGrid.Columns><DataGridTextColumn Header="Time" Binding="{Binding Time, StringFormat=g}" Width="160"/><DataGridTextColumn Header="Event" Binding="{Binding Category}" Width="115"/><DataGridTextColumn Header="Details" Binding="{Binding Message}" Width="*"/></DataGrid.Columns></DataGrid></DockPanel></DataTemplate>
 <DataTemplate x:Key="SettingsPage"><ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"><StackPanel Margin="24,16,24,22">
   <StackPanel Margin="0,0,0,2">
-    <TextBlock Text="Game folders, server connection, and updater behavior." Style="{StaticResource Subtle}"/>
+    <TextBlock Text="Game folders, server connection, and updater behavior." Style="{StaticResource PageDescription}"/>
     <TextBlock Text="Unsaved changes" Foreground="{DynamicResource Gold}" FontWeight="SemiBold" FontSize="12" Margin="0,3,0,0" Visibility="{Binding HasUnsavedSettings, Converter={StaticResource Visible}}"/>
     <WrapPanel Margin="0,8,0,0">
       <Button Content="Save Changes" Command="{Binding SaveCommand}" Margin="0,0,8,7" Style="{StaticResource Primary}" ToolTip="Save the current settings" ToolTipService.ShowOnDisabled="True" AutomationProperties.Name="Save Changes"/>
       <Button Content="Re-detect and Validate" Command="{Binding RedetectCommand}" Margin="0,0,8,7" IsEnabled="{Binding SettingsActionsEnabled}" ToolTip="Detect the game, profile, and mods folder again, then check access" AutomationProperties.Name="Re-detect and Validate"/>
       <Button Content="Run Setup" Command="{Binding NavigateCommand}" CommandParameter="Setup" Margin="0,0,0,7" IsEnabled="{Binding SettingsActionsEnabled}" ToolTip="Run the setup steps again" AutomationProperties.Name="Run Setup"/>
     </WrapPanel>
+    <ItemsControl ItemsSource="{Binding SettingsCategories}" Margin="0,4,0,4">
+      <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+      <ItemsControl.ItemTemplate><DataTemplate>
+        <Button Content="{Binding}" Command="{Binding DataContext.SelectSettingsCategoryCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}" Margin="0,0,8,7" Style="{StaticResource Secondary}" MinHeight="30" Padding="10,4"/>
+      </DataTemplate></ItemsControl.ItemTemplate>
+    </ItemsControl>
   </StackPanel>
   <TextBlock Text="{Binding SettingsStatus}" Style="{StaticResource SettingsStatus}" AutomationProperties.LiveSetting="Polite"/>
 
-  <Border Style="{StaticResource Card}" Margin="0,0,0,12" Padding="16,14"><StackPanel>
+  <Border Style="{StaticResource Card}" Margin="0,0,0,12" Padding="16,14" Visibility="{Binding ShowSettingsGame, Converter={StaticResource Visible}}"><StackPanel>
     <TextBlock Text="Game Installation" Style="{StaticResource Section}" Margin="0,0,0,8"/>
     <TextBlock Text="Installation folder" Style="{StaticResource Subtle}" Margin="0,0,0,4"/>
     <DockPanel Margin="0,0,0,8">
@@ -210,7 +247,7 @@
     </WrapPanel>
   </StackPanel></Border>
 
-  <Border Style="{StaticResource Card}" Margin="0,0,0,12" Padding="16,14"><StackPanel>
+  <Border Style="{StaticResource Card}" Margin="0,0,0,12" Padding="16,14" Visibility="{Binding ShowSettingsProfile, Converter={StaticResource Visible}}"><StackPanel>
     <TextBlock Text="User Profile and Game Data" Style="{StaticResource Section}" Margin="0,0,0,8"/>
     <TextBlock Text="User-data directory or settings file" Style="{StaticResource Subtle}" Margin="0,0,0,4"/>
     <DockPanel Margin="0,0,0,8">
@@ -230,7 +267,7 @@
     </WrapPanel>
   </StackPanel></Border>
 
-  <Border Style="{StaticResource Card}" Margin="0,0,0,12" Padding="16,14"><StackPanel>
+  <Border Style="{StaticResource Card}" Margin="0,0,0,12" Padding="16,14" Visibility="{Binding ShowSettingsMods, Converter={StaticResource Visible}}"><StackPanel>
     <TextBlock Text="Mods Directory" Style="{StaticResource Section}" Margin="0,0,0,8"/>
     <TextBlock Text="Active mods directory" Style="{StaticResource Subtle}" Margin="0,0,0,4"/>
     <DockPanel Margin="0,0,0,8">
@@ -253,7 +290,7 @@
     </WrapPanel>
   </StackPanel></Border>
 
-  <Border Style="{StaticResource Card}" Margin="0,0,0,12" Padding="16,14"><StackPanel>
+  <Border Style="{StaticResource Card}" Margin="0,0,0,12" Padding="16,14" Visibility="{Binding ShowSettingsServer, Converter={StaticResource Visible}}"><StackPanel>
     <TextBlock Text="Server Configuration" Style="{StaticResource Section}" Margin="0,0,0,8"/>
     <Border Style="{StaticResource StatusChip}" HorizontalAlignment="Left" Margin="0,0,0,8">
       <StackPanel>
@@ -297,7 +334,7 @@
     </WrapPanel>
   </StackPanel></Border>
 
-  <Border Style="{StaticResource Card}" Padding="16,14"><StackPanel>
+  <Border Style="{StaticResource Card}" Padding="16,14" Visibility="{Binding ShowSettingsAdvanced, Converter={StaticResource Visible}}"><StackPanel>
     <TextBlock Text="Advanced Settings" Style="{StaticResource Section}" Margin="0,0,0,8"/>
     <TextBlock Text="Appearance and background behavior" Style="{StaticResource Subtle}" FontWeight="SemiBold" Margin="0,0,0,6"/>
     <StackPanel Margin="0,0,9,9"><TextBlock Text="Theme" Style="{StaticResource Subtle}" Margin="0,0,0,4"/><ComboBox ItemsSource="{Binding Themes}" SelectedItem="{Binding Theme}" Width="120" MinHeight="33" HorizontalAlignment="Left" AutomationProperties.Name="Theme" ToolTip="Choose System, Light, or Dark"/></StackPanel>
@@ -319,13 +356,56 @@
     </WrapPanel>
   </StackPanel></Border>
 </StackPanel></ScrollViewer></DataTemplate>
-<DataTemplate x:Key="HelpPage"><ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"><StackPanel Margin="24,20,24,25"><Border Style="{StaticResource Card}" ><StackPanel><TextBlock Text="Join the dedicated server" Style="{StaticResource Section}" Margin="0,0,0,10"/><TextBlock Text="Run setup, check for updates, and synchronize the required files. Launch Farming Simulator 25, open Multiplayer → Join Game, then search for the server name below." Style="{StaticResource Subtle}" Margin="0,0,0,8"/><TextBlock Text="{Binding ServerName}" Style="{StaticResource Section}" /><WrapPanel><Button Content="Run setup" Command="{Binding NavigateCommand}" Margin="0,0,8,7" CommandParameter="Setup"/></WrapPanel></StackPanel></Border><Border Style="{StaticResource Card}" Margin="0,12,0,0"><StackPanel><TextBlock Text="Troubleshooting" Style="{StaticResource Section}" Margin="0,0,0,10"/><TextBlock Text="Mods folder unavailable"  FontWeight="SemiBold"/><TextBlock Text="Launch the game once, then select its user-data folder or gameSettings.xml in Settings. Check redirected Documents and any active override." Style="{StaticResource Subtle}" Margin="0,2,0,10"/><TextBlock Text="Version or checksum mismatch"  FontWeight="SemiBold"/><TextBlock Text="Close the game, synchronize again, and install any platform DLC the server lists. If the host recently changed mods, wait for the active manifest to update." Style="{StaticResource Subtle}" Margin="0,2,0,10"/><TextBlock Text="Server or download unavailable"  FontWeight="SemiBold"/><TextBlock Text="Confirm the server address and feed access code with your administrator. If the full pack is needed, check free space on both the updater and mods drives." Style="{StaticResource Subtle}" Margin="0,2,0,10"/><WrapPanel><Button Content="Export sanitized diagnostics" Command="{Binding ExportCommand}" Margin="0,0,8,7" /><Button Content="Open settings" Command="{Binding NavigateCommand}" Margin="0,0,8,7" CommandParameter="Settings"/></WrapPanel></StackPanel></Border></StackPanel></ScrollViewer></DataTemplate>
-<DataTemplate x:Key="AboutPage"><ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"><StackPanel Margin="24,20,24,25"><Border Style="{StaticResource Card}" ><StackPanel>
-    <Image Source="/Assets/updater.ico" Height="72" Width="72" HorizontalAlignment="Left" Margin="0,0,0,12"/>
+<DataTemplate x:Key="HelpPage"><ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"><StackPanel Margin="24,20,24,25">
+  <TextBlock Text="How to join the server and recover from common setup issues." Style="{StaticResource PageDescription}" Margin="0,0,0,12"/>
+  <Border Style="{StaticResource Card}" ><StackPanel>
+    <TextBlock Text="Join the dedicated server" Style="{StaticResource Section}" Margin="0,0,0,10"/>
+    <TextBlock Text="Complete setup, check for updates, then synchronize required ZIPs. Launch Farming Simulator 25, open Multiplayer → Join Game, and search for the server name below. The built-in Impulse 101 profile uses the public HTTPS status feed and does not need a feed access code." Style="{StaticResource Subtle}" Margin="0,0,0,8"/>
+    <TextBlock Text="{Binding ServerName}" Style="{StaticResource Section}" />
+    <WrapPanel Margin="0,8,0,0">
+      <Button Content="Run setup" Command="{Binding NavigateCommand}" Margin="0,0,8,7" CommandParameter="Setup" Style="{StaticResource Primary}"/>
+      <Button Content="Open dashboard" Command="{Binding NavigateCommand}" Margin="0,0,8,7" CommandParameter="Dashboard" Style="{StaticResource Secondary}"/>
+    </WrapPanel>
+  </StackPanel></Border>
+  <Border Style="{StaticResource Card}" Margin="0,12,0,0"><StackPanel>
+    <TextBlock Text="Troubleshooting" Style="{StaticResource Section}" Margin="0,0,0,10"/>
+    <TextBlock Text="Mods folder unavailable" FontWeight="SemiBold"/>
+    <TextBlock Text="Launch the game once, then choose its user-data folder or gameSettings.xml under Settings → Profile. Check redirected Documents folders and any mods-directory override." Style="{StaticResource Subtle}" Margin="0,2,0,10"/>
+    <TextBlock Text="Version or checksum mismatch" FontWeight="SemiBold"/>
+    <TextBlock Text="Close the game, synchronize again, and install any platform DLC the server lists. If the host changed mods, wait for the live manifest. Cached offline manifests cannot authorize downloads." Style="{StaticResource Subtle}" Margin="0,2,0,10"/>
+    <TextBlock Text="Server or download unavailable" FontWeight="SemiBold"/>
+    <TextBlock Text="Confirm the server address in Settings. Custom GIANTS feeds may need an access code; Impulse 101 does not. Check free space on the updater data drive and the mods drive before a full pack download." Style="{StaticResource Subtle}" Margin="0,2,0,10"/>
+    <WrapPanel>
+      <Button Content="Export sanitized diagnostics" Command="{Binding ExportCommand}" Margin="0,0,8,7" Style="{StaticResource Secondary}"/>
+      <Button Content="Open settings" Command="{Binding NavigateCommand}" Margin="0,0,8,7" CommandParameter="Settings"/>
+    </WrapPanel>
+  </StackPanel></Border>
+</StackPanel></ScrollViewer></DataTemplate>
+<DataTemplate x:Key="AboutPage"><ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"><StackPanel Margin="24,20,24,25">
+  <TextBlock Text="Product identity, links, and application-update status." Style="{StaticResource PageDescription}" Margin="0,0,0,12"/>
+  <Border Style="{StaticResource Card}" ><StackPanel>
+    <Image Source="/Assets/updater.png" Height="96" Width="96" HorizontalAlignment="Left" Margin="0,0,0,12"/>
     <TextBlock Text="Nano’s Easy Updater for FS25 Servers" Style="{StaticResource Value}" />
     <TextBlock Text="{Binding PublisherVersion}" Style="{StaticResource Subtle}" Margin="0,6,0,12"/>
     <TextBlock Text="Independent community software for Farming Simulator 25. Seven Labs is unaffiliated with GIANTS Software and GPortal." Style="{StaticResource Subtle}" />
-</StackPanel></Border><Border Style="{StaticResource Card}" Margin="0,12,0,0"><StackPanel><TextBlock Text="Application updates" Style="{StaticResource Section}" Margin="0,0,0,10"/><TextBlock Text="{Binding AppUpdateStatus}" Style="{StaticResource Subtle}" Margin="0,0,0,8"/><WrapPanel><Button Content="Check application updates" Command="{Binding CheckAppUpdateCommand}" Margin="0,0,8,7" /><Button Content="Update settings" Command="{Binding NavigateCommand}" Margin="0,0,8,7" CommandParameter="Settings"/></WrapPanel></StackPanel></Border></StackPanel></ScrollViewer></DataTemplate>
+    <WrapPanel Margin="0,12,0,0">
+      <Button Content="Repository" Command="{Binding OpenUrlCommand}" CommandParameter="https://github.com/nano11b/NanoFS25Updater" Margin="0,0,8,7" Style="{StaticResource Secondary}"/>
+      <Button Content="Releases" Command="{Binding OpenUrlCommand}" CommandParameter="https://github.com/nano11b/NanoFS25Updater/releases" Margin="0,0,8,7" Style="{StaticResource Secondary}"/>
+      <Button Content="Issues" Command="{Binding OpenUrlCommand}" CommandParameter="https://github.com/nano11b/NanoFS25Updater/issues" Margin="0,0,8,7" Style="{StaticResource Secondary}"/>
+    </WrapPanel>
+  </StackPanel></Border>
+  <Border Style="{StaticResource Card}" Margin="0,12,0,0"><StackPanel>
+    <TextBlock Text="Application updates" Style="{StaticResource Section}" Margin="0,0,0,10"/>
+    <Border Style="{StaticResource StatusBadge}" HorizontalAlignment="Left" Margin="0,0,0,10" Padding="10,4">
+      <TextBlock Text="{Binding ApplicationUpdateStatus}" Style="{StaticResource StatusBadgeText}" Foreground="{DynamicResource Gold}"/>
+    </Border>
+    <TextBlock Text="{Binding AppUpdateStatus}" Style="{StaticResource Subtle}" Margin="0,0,0,8"/>
+    <WrapPanel>
+      <Button Content="Check application updates" Command="{Binding CheckAppUpdateCommand}" Margin="0,0,8,7" Style="{StaticResource Primary}"/>
+      <Button Content="Update settings" Command="{Binding NavigateCommand}" Margin="0,0,8,7" CommandParameter="Settings" Style="{StaticResource Secondary}"/>
+    </WrapPanel>
+  </StackPanel></Border>
+</StackPanel></ScrollViewer></DataTemplate>
 <DataTemplate x:Key="SetupPage"><ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"><StackPanel Margin="24,20,24,25">
   <Border CornerRadius="14" MinHeight="155"><Border.Background><ImageBrush ImageSource="/Assets/fallback.jpg" Stretch="UniformToFill" AlignmentY="Center"/></Border.Background>
     <StackPanel Margin="24">

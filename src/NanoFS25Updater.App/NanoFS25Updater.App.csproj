@@ -11,6 +11,7 @@
     <ProjectReference Include="../NanoFS25Updater.Infrastructure/NanoFS25Updater.Infrastructure.csproj" />
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.0" />
     <Resource Include="../../assets/updater.ico" Link="Assets/updater.ico" />
+    <Resource Include="../../assets/updater.png" Link="Assets/updater.png" Condition="Exists('../../assets/updater.png')" />
     <Resource Include="../../assets/fallback.jpg" Link="Assets/fallback.jpg" Condition="Exists('../../assets/fallback.jpg')" />
   </ItemGroup>
 </Project>
