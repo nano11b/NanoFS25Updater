@@ -129,8 +129,9 @@ public static class GameVersion
             uint productLs = BinaryPrimitives.ReadUInt32LittleEndian(bytes.AsSpan(i + 20));
             string product = Format(productMs, productLs);
             string file = Format(fileMs, fileLs);
-            if (product != "0.0.0.0") return product;
-            if (file != "0.0.0.0") return file;
+            // Prefer a usable product version; fall back when PE product info is placeholder noise (e.g. 10.0.0.0).
+            if (VersionTrust.IsUsable(product)) return product;
+            if (VersionTrust.IsUsable(file)) return file;
             return null;
         }
 
@@ -143,7 +144,7 @@ public static class GameVersion
         int end = start;
         while (end < text.Length && text[end] != '\0' && end - start < 40) end++;
         var value = text[start..end].Trim();
-        return value.Length > 0 ? value : null;
+        return VersionTrust.IsUsable(value) ? value : null;
     }
 
     private static string Format(uint ms, uint ls) =>

@@ -51,6 +51,10 @@ public sealed partial class MainViewModel : ObservableObject
         _updates = updates;
         Mods = CollectionViewSource.GetDefaultView(_mods);
         Mods.Filter = item => item is ModComparison row && Matches(row);
+        ActiveDownloads = new CollectionViewSource { Source = Transfers }.View;
+        ActiveDownloads.Filter = item => item is DownloadRow row && IsActiveTransfer(row.Stage);
+        DownloadHistory = new CollectionViewSource { Source = Transfers }.View;
+        DownloadHistory.Filter = item => item is DownloadRow row && !IsActiveTransfer(row.Stage);
         _timer.Tick += async (_, _) => await PollAsync();
     }
 
@@ -70,6 +74,8 @@ public sealed partial class MainViewModel : ObservableObject
     public string[] Filters { get; } = ["All mods", "Missing", "Updates", "Verified", "Corrupted", "Personal", "No longer required", "Unverified and DLC"];
     public ICollectionView Mods { get; }
     public ObservableCollection<DownloadRow> Transfers { get; } = [];
+    public ICollectionView ActiveDownloads { get; }
+    public ICollectionView DownloadHistory { get; }
     public ObservableCollection<BackupRecord> Backups { get; } = [];
     public ObservableCollection<ActivityLog.Event> Activity { get; } = [];
     public ObservableCollection<LocationRow> Locations { get; } = [];
@@ -110,6 +116,8 @@ public sealed partial class MainViewModel : ObservableObject
     [ObservableProperty] private string transferSummary = "No downloads running";
     [ObservableProperty] private double totalProgress;
     [ObservableProperty] private bool indeterminate;
+    [ObservableProperty] private bool showTransferProgress;
+    [ObservableProperty] private bool modsEmpty = true;
     [ObservableProperty] private int transferRevision;
     [ObservableProperty] private string search = "";
     [ObservableProperty] private string filter = "All mods";
@@ -188,6 +196,12 @@ public sealed partial class MainViewModel : ObservableObject
         if (next == "Backups" && !Busy) _ = LoadBackupsAsync();
     }
 
+    [RelayCommand] private void ShowMods(string? filter)
+    {
+        if (!string.IsNullOrWhiteSpace(filter) && Filters.Contains(filter)) Filter = filter;
+        Navigate("Mod Manager");
+    }
+
     [RelayCommand] private void ToggleSidebar() => SidebarExpanded = !SidebarExpanded;
     [RelayCommand] private Task CheckAsync() => CheckInternalAsync(false);
     [RelayCommand] private Task VerifyAsync() => CheckInternalAsync(true);
@@ -257,8 +271,8 @@ public sealed partial class MainViewModel : ObservableObject
         _snapshot = snapshot;
         _networkFailures = 0;
         Connection = "Feed responding";
-        ServerName = snapshot.Name;
-        MapName = snapshot.Map ?? "Map unavailable";
+        ServerName = TextNormalization.DecodeEntities(snapshot.Name) ?? snapshot.Name;
+        MapName = TextNormalization.DecodeEntities(snapshot.Map) ?? "Map unavailable";
         Players = snapshot.Players is { } count ? $"{count} / {snapshot.Slots?.ToString() ?? "?"}" : "Unavailable";
         GameVersion = snapshot.Version ?? "Unavailable";
         UpdateGameVersionNote();
@@ -289,6 +303,7 @@ public sealed partial class MainViewModel : ObservableObject
         Required = Verified = Missing = Outdated = "—";
         PendingSize = "Unknown";
         ChangeSummary = "Check for updates to compare your local mods.";
+        RefreshModsEmpty();
     }
 
     private void SetPlan(SyncPlan plan)
@@ -306,6 +321,7 @@ public sealed partial class MainViewModel : ObservableObject
         PendingSize = Bytes(plan.PendingBytes);
         if (!ChangeSummary.EndsWith(" removed", StringComparison.Ordinal))
             ChangeSummary = $"{plan.Mods.Count(m => m.NeedsDownload)} ZIP files need attention.";
+        RefreshModsEmpty();
         SetReadiness();
     }
 
@@ -430,6 +446,7 @@ public sealed partial class MainViewModel : ObservableObject
     partial void OnBusyChanged(bool value)
     {
         SettingsActionsEnabled = !value;
+        RefreshTransferViews();
         RefreshSaveState();
     }
 
@@ -438,8 +455,30 @@ public sealed partial class MainViewModel : ObservableObject
         if (!_connectionTested) ShowSavedConnectionStatus();
     }
 
-    partial void OnSearchChanged(string value) => Mods.Refresh();
-    partial void OnFilterChanged(string value) => Mods.Refresh();
+    partial void OnSearchChanged(string value)
+    {
+        Mods.Refresh();
+        RefreshModsEmpty();
+    }
+
+    partial void OnFilterChanged(string value)
+    {
+        Mods.Refresh();
+        RefreshModsEmpty();
+    }
+
+    private void RefreshModsEmpty() => ModsEmpty = !Mods.Cast<object>().Any();
+
+    private void RefreshTransferViews()
+    {
+        ActiveDownloads.Refresh();
+        DownloadHistory.Refresh();
+        ShowTransferProgress = Busy && (_syncing || Indeterminate || TotalProgress > 0
+            || Transfers.Any(row => IsActiveTransfer(row.Stage)));
+    }
+
+    private static bool IsActiveTransfer(string stage) =>
+        stage is "Downloading" or "Queued" or "Installing" or "Paused";
 
     private bool Matches(ModComparison row) => (string.IsNullOrWhiteSpace(Search) || row.Name.Contains(Search, StringComparison.OrdinalIgnoreCase)
         || row.FileName.Contains(Search, StringComparison.OrdinalIgnoreCase)) && (Filter switch
@@ -497,12 +536,5 @@ public sealed partial class MainViewModel : ObservableObject
     private static bool Confirm(string message, string title) => MessageBox.Show(Application.Current.MainWindow,
         message, title, MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes;
     private static string? Empty(string? text) => string.IsNullOrWhiteSpace(text) ? null : text.Trim();
-    private static string Bytes(long? amount) => amount switch
-    {
-        >= 1L << 30 => $"{amount.Value / (double)(1L << 30):0.0} GiB",
-        >= 1L << 20 => $"{amount.Value / (double)(1L << 20):0.0} MiB",
-        >= 1L << 10 => $"{amount.Value / 1024.0:0.0} KiB",
-        { } bytes => $"{bytes} B",
-        _ => "Unknown"
-    };
+    private static string Bytes(long? amount) => amount is null ? "Unknown" : ByteFormatter.Format(amount);
 }

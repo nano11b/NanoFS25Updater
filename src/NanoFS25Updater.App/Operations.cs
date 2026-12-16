@@ -66,11 +66,17 @@ public sealed partial class MainViewModel
     [RelayCommand] private async Task ClearHistoryAsync()
     {
         if (Busy) { Message = "Wait for the current operation to finish."; return; }
-        _transfers.Clear();
-        Transfers.Clear();
-        TotalProgress = 0;
-        TransferSummary = "No downloads running";
+        foreach (var row in Transfers.Where(row => !IsActiveTransfer(row.Stage)).ToArray())
+            Transfers.Remove(row);
+        foreach (var key in _transfers.Where(pair => !IsActiveTransfer(pair.Value.Stage)).Select(pair => pair.Key).ToArray())
+            _transfers.Remove(key);
+        if (!Transfers.Any(row => IsActiveTransfer(row.Stage)))
+        {
+            TotalProgress = 0;
+            TransferSummary = "No downloads running";
+        }
         TransferRevision++;
+        RefreshTransferViews();
         await SaveHistoryAsync();
     }
 
@@ -82,6 +88,7 @@ public sealed partial class MainViewModel
             foreach (var row in (await JsonFile.ReadAsync<DownloadRow[]>(HistoryPath) ?? []).TakeLast(350))
                 Transfers.Add(row);
             TransferRevision++;
+            RefreshTransferViews();
         }
         catch (Exception ex) when (ex is IOException or System.Text.Json.JsonException or UpdaterException)
         { _log.Write("download", "Transfer history could not be read."); }
@@ -89,7 +96,11 @@ public sealed partial class MainViewModel
 
     private async Task SaveHistoryAsync()
     {
-        try { await JsonFile.WriteAsync(HistoryPath, Transfers.TakeLast(350).ToArray()); }
+        try
+        {
+            await JsonFile.WriteAsync(HistoryPath,
+                Transfers.Where(row => !IsActiveTransfer(row.Stage)).TakeLast(350).ToArray());
+        }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or UpdaterException)
         { _log.Write("download", "Transfer history could not be saved."); }
     }
@@ -108,6 +119,7 @@ public sealed partial class MainViewModel
             if (_transfers.TryGetValue(row.Name, out var item)) _transfers[row.Name] = item with { Stage = stage };
         }
         TransferRevision++;
+        RefreshTransferViews();
     }
 
     private void UpdateTransfer(TransferProgress progress)
@@ -129,6 +141,7 @@ public sealed partial class MainViewModel
         TransferRevision++;
         TransferSummary = active.Length > 0 ? $"{active.Length} downloading · {Bytes((long)active.Sum(item => item.Speed))}/s"
             : $"{progress.Stage} · {progress.Name}";
+        RefreshTransferViews();
         SetReadiness();
     }
 
