@@ -4,7 +4,11 @@ using System.Text;
 
 namespace NanoFS25Updater.Core;
 
-public sealed record BackupRecord(string Id, string FileName, string Hash, DateTimeOffset CreatedAt, string Reason);
+public sealed record BackupRecord(string Id, string FileName, string Hash, DateTimeOffset CreatedAt, string Reason, long? Size = null)
+{
+    public string SizeLabel => ByteFormatter.Format(Size);
+    public string CreatedAtLocal => CreatedAt.ToLocalTime().ToString("g");
+}
 public sealed record SyncPaths(string Mods, string Root)
 {
     public static SyncPaths Create(string mods, string root, ServerProfile profile)

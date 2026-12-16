@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
+using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Threading;
@@ -55,6 +56,11 @@ public sealed partial class MainViewModel : ObservableObject
         ActiveDownloads.Filter = item => item is DownloadRow row && IsActiveTransfer(row.Stage);
         DownloadHistory = new CollectionViewSource { Source = Transfers }.View;
         DownloadHistory.Filter = item => item is DownloadRow row && !IsActiveTransfer(row.Stage);
+        FilteredBackups = CollectionViewSource.GetDefaultView(Backups);
+        FilteredBackups.Filter = item => item is BackupRecord row && MatchesBackup(row);
+        FilteredActivity = CollectionViewSource.GetDefaultView(Activity);
+        FilteredActivity.Filter = item => item is ActivityLog.Event row
+            && ActivityStatuses.Matches(row.Category, row.Message, ActivityFilter, ActivitySearch);
         _timer.Tick += async (_, _) => await PollAsync();
     }
 
@@ -72,12 +78,16 @@ public sealed partial class MainViewModel : ObservableObject
         new("Settings", "\uE713"), new("Help and Support", "\uE897"), new("About", "\uE946")
     ];
     public string[] Filters { get; } = ["All mods", "Missing", "Updates", "Verified", "Corrupted", "Personal", "No longer required", "Unverified and DLC"];
+    public string[] SettingsCategories { get; } = ["All", "Game", "Profile", "Mods", "Server", "Advanced"];
+    public string[] ActivityFilters { get; } = ["All events", "Errors", "Warnings", "Info"];
     public ICollectionView Mods { get; }
     public ObservableCollection<DownloadRow> Transfers { get; } = [];
     public ICollectionView ActiveDownloads { get; }
     public ICollectionView DownloadHistory { get; }
     public ObservableCollection<BackupRecord> Backups { get; } = [];
+    public ICollectionView FilteredBackups { get; }
     public ObservableCollection<ActivityLog.Event> Activity { get; } = [];
+    public ICollectionView FilteredActivity { get; }
     public ObservableCollection<LocationRow> Locations { get; } = [];
     public ObservableCollection<ModComparison> Attention { get; } = [];
 
@@ -123,6 +133,17 @@ public sealed partial class MainViewModel : ObservableObject
     [ObservableProperty] private string filter = "All mods";
     [ObservableProperty] private ModComparison? selectedMod;
     [ObservableProperty] private BackupRecord? selectedBackup;
+    [ObservableProperty] private string backupSearch = "";
+    [ObservableProperty] private string backupSummary = "No backups loaded";
+    [ObservableProperty] private bool backupsEmpty = true;
+    [ObservableProperty] private string activitySearch = "";
+    [ObservableProperty] private string activityFilter = "All events";
+    [ObservableProperty] private bool activityEmpty = true;
+    [ObservableProperty] private string settingsCategory = "All";
+    [ObservableProperty] private string bannerTitle = "";
+    [ObservableProperty] private string bannerText = "";
+    [ObservableProperty] private string bannerKind = "Info";
+    [ObservableProperty] private bool bannerVisible;
     [ObservableProperty] private string serverCapability = "Check the server to discover public download routes.";
     [ObservableProperty] private bool hasUnsavedSettings;
     [ObservableProperty] private bool settingsActionsEnabled = true;
@@ -153,6 +174,7 @@ public sealed partial class MainViewModel : ObservableObject
     private bool _writeChecked;
     private bool _connectionTested;
     private string? _settingsBaseline;
+    private string? _backupsFolder;
 
     public string Transport => _settings.Server.CommunityFeed is not null ? "Server status over HTTPS · mod downloads over HTTP"
         : _settings.Server.BaseUrl.Scheme == "https" ? "HTTPS with certificate validation"
@@ -201,6 +223,41 @@ public sealed partial class MainViewModel : ObservableObject
         if (!string.IsNullOrWhiteSpace(filter) && Filters.Contains(filter)) Filter = filter;
         Navigate("Mod Manager");
     }
+
+    [RelayCommand] private void SelectSettingsCategory(string? category)
+    {
+        if (string.IsNullOrWhiteSpace(category) || !SettingsCategories.Contains(category)) return;
+        SettingsCategory = category;
+    }
+
+    [RelayCommand] private void DismissBanner()
+    {
+        BannerVisible = false;
+        BannerTitle = "";
+        BannerText = "";
+    }
+
+    [RelayCommand] private void OpenUrl(string? url)
+    {
+        if (string.IsNullOrWhiteSpace(url) || !Uri.TryCreate(url, UriKind.Absolute, out var uri)
+            || uri.Scheme is not ("https" or "http"))
+        {
+            Message = "The link is unavailable.";
+            return;
+        }
+        try { Process.Start(new ProcessStartInfo(uri.AbsoluteUri) { UseShellExecute = true }); }
+        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or IOException)
+        { Message = "Windows could not open the link."; }
+    }
+
+    public bool ShowSettingsGame => SettingsCategory is "All" or "Game";
+    public bool ShowSettingsProfile => SettingsCategory is "All" or "Profile";
+    public bool ShowSettingsMods => SettingsCategory is "All" or "Mods";
+    public bool ShowSettingsServer => SettingsCategory is "All" or "Server";
+    public bool ShowSettingsAdvanced => SettingsCategory is "All" or "Advanced";
+    public bool BannerIsWarning => BannerKind == "Warning";
+    public bool BannerIsError => BannerKind == "Error";
+    public bool BannerIsInfo => BannerKind is not ("Warning" or "Error");
 
     [RelayCommand] private void ToggleSidebar() => SidebarExpanded = !SidebarExpanded;
     [RelayCommand] private Task CheckAsync() => CheckInternalAsync(false);
@@ -480,6 +537,69 @@ public sealed partial class MainViewModel : ObservableObject
     private static bool IsActiveTransfer(string stage) =>
         stage is "Downloading" or "Queued" or "Installing" or "Paused";
 
+    private bool MatchesBackup(BackupRecord row) =>
+        string.IsNullOrWhiteSpace(BackupSearch)
+        || row.FileName.Contains(BackupSearch, StringComparison.OrdinalIgnoreCase)
+        || row.Reason.Contains(BackupSearch, StringComparison.OrdinalIgnoreCase);
+
+    partial void OnBackupSearchChanged(string value)
+    {
+        FilteredBackups.Refresh();
+        BackupsEmpty = !FilteredBackups.Cast<object>().Any();
+    }
+
+    partial void OnActivitySearchChanged(string value)
+    {
+        FilteredActivity.Refresh();
+        ActivityEmpty = !FilteredActivity.Cast<object>().Any();
+    }
+
+    partial void OnActivityFilterChanged(string value)
+    {
+        FilteredActivity.Refresh();
+        ActivityEmpty = !FilteredActivity.Cast<object>().Any();
+    }
+
+    partial void OnSettingsCategoryChanged(string value)
+    {
+        OnPropertyChanged(nameof(ShowSettingsGame));
+        OnPropertyChanged(nameof(ShowSettingsProfile));
+        OnPropertyChanged(nameof(ShowSettingsMods));
+        OnPropertyChanged(nameof(ShowSettingsServer));
+        OnPropertyChanged(nameof(ShowSettingsAdvanced));
+    }
+
+    partial void OnBannerKindChanged(string value)
+    {
+        OnPropertyChanged(nameof(BannerIsWarning));
+        OnPropertyChanged(nameof(BannerIsError));
+        OnPropertyChanged(nameof(BannerIsInfo));
+    }
+
+    private void RefreshBackupViews()
+    {
+        FilteredBackups.Refresh();
+        BackupsEmpty = !FilteredBackups.Cast<object>().Any();
+        var count = Backups.Count;
+        var bytes = Backups.Sum(row => row.Size ?? 0);
+        BackupSummary = count == 0 ? "No backups stored for this profile"
+            : $"{count} backup(s) · {ByteFormatter.Format(bytes)}";
+    }
+
+    private void RefreshActivityViews()
+    {
+        FilteredActivity.Refresh();
+        ActivityEmpty = !FilteredActivity.Cast<object>().Any();
+    }
+
+    private void ShowBanner(string title, string text, string kind = "Info")
+    {
+        BannerTitle = title;
+        BannerText = text;
+        BannerKind = kind;
+        BannerVisible = true;
+    }
+
     private bool Matches(ModComparison row) => (string.IsNullOrWhiteSpace(Search) || row.Name.Contains(Search, StringComparison.OrdinalIgnoreCase)
         || row.FileName.Contains(Search, StringComparison.OrdinalIgnoreCase)) && (Filter switch
         {
@@ -532,7 +652,13 @@ public sealed partial class MainViewModel : ObservableObject
         return _updater.Sync(_settings, folder, _game, _profile);
     }
     private bool HasFeedAccess() => _state.HasFeedAccess(_settings.Server);
-    private void SendNotification(string title, string text) { if (_settings.Notifications) Notify?.Invoke(title, text); }
+    private void SendNotification(string title, string text)
+    {
+        var kind = text.Contains("fail", StringComparison.OrdinalIgnoreCase)
+            || text.Contains("unavailable", StringComparison.OrdinalIgnoreCase) ? "Warning" : "Info";
+        ShowBanner(title, text, kind);
+        if (_settings.Notifications) Notify?.Invoke(title, text);
+    }
     private static bool Confirm(string message, string title) => MessageBox.Show(Application.Current.MainWindow,
         message, title, MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes;
     private static string? Empty(string? text) => string.IsNullOrWhiteSpace(text) ? null : text.Trim();

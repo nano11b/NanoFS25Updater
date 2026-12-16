@@ -174,7 +174,7 @@ public sealed partial class MainViewModel
         var path = target switch
         {
             "game" => _game?.Directory, "profile" or "configuration" => _profile?.Directory, "mods" => _profile?.ModsDirectory,
-            "data" => _state.DirectoryPath, _ => null
+            "data" => _state.DirectoryPath, "backups" => _backupsFolder, _ => null
         };
         if (path is null || !Directory.Exists(path)) { Message = "The selected directory is unavailable."; return; }
         try { Process.Start(new ProcessStartInfo(path) { UseShellExecute = true }); }

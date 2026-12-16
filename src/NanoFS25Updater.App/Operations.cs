@@ -6,6 +6,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
+using System.Windows;
 using System.Windows.Media.Imaging;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Win32;
@@ -178,8 +179,27 @@ public sealed partial class MainViewModel
     [RelayCommand] private Task LoadBackupsAsync() => RunAsync(async token =>
     {
         Backups.Clear();
-        if (_profile is not { Error: null, ModsDirectory: not null }) return;
-        foreach (var item in await CreateSync().BackupsAsync(token)) Backups.Add(item);
+        SelectedBackup = null;
+        if (_profile is not { Error: null, ModsDirectory: not null })
+        {
+            _backupsFolder = null;
+            RefreshBackupViews();
+            return;
+        }
+        var sync = CreateSync();
+        _backupsFolder = sync.Paths.Backups;
+        foreach (var item in await sync.BackupsAsync(token))
+        {
+            long? size = null;
+            try
+            {
+                var zip = Path.Combine(sync.Paths.Backups, item.Id + ".zip");
+                if (File.Exists(zip)) size = new FileInfo(zip).Length;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+            Backups.Add(item with { Size = size });
+        }
+        RefreshBackupViews();
     });
 
     [RelayCommand] private async Task RestoreAsync()
@@ -191,7 +211,20 @@ public sealed partial class MainViewModel
             var sync = CreateSync();
             await sync.RestoreAsync(backup, token);
             Backups.Clear();
-            foreach (var item in await sync.BackupsAsync(token)) Backups.Add(item);
+            SelectedBackup = null;
+            _backupsFolder = sync.Paths.Backups;
+            foreach (var item in await sync.BackupsAsync(token))
+            {
+                long? size = null;
+                try
+                {
+                    var zip = Path.Combine(sync.Paths.Backups, item.Id + ".zip");
+                    if (File.Exists(zip)) size = new FileInfo(zip).Length;
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+                Backups.Add(item with { Size = size });
+            }
+            RefreshBackupViews();
             _plan = null;
             Message = $"Restored {backup.FileName}. Check for updates to refresh compatibility.";
         });
@@ -234,11 +267,27 @@ public sealed partial class MainViewModel
         try
         {
             Activity.Clear();
-            foreach (var note in _log.Read()) Activity.Add(note);
+            foreach (var note in _log.Read())
+                Activity.Add(note with { Time = note.Time.ToLocalTime() });
+            RefreshActivityViews();
             if (_log.WriteFailure is { } failure) Message = failure;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or UpdaterException)
         { Message = "The recent activity log could not be read."; }
+    }
+
+    [RelayCommand] private void CopyActivity()
+    {
+        var rows = FilteredActivity.Cast<ActivityLog.Event>().ToArray();
+        if (rows.Length == 0) { Message = "No activity entries to copy."; return; }
+        try
+        {
+            Clipboard.SetText(string.Join(Environment.NewLine,
+                rows.Select(row => $"{row.Time:g}\t{row.Category}\t{row.Message}")));
+            Message = $"Copied {rows.Length} activity entries.";
+        }
+        catch (Exception ex) when (ex is System.Runtime.InteropServices.ExternalException or InvalidOperationException)
+        { Message = "The clipboard was unavailable."; }
     }
 
     [RelayCommand] private Task CheckAppUpdateAsync() => CheckApplicationUpdateAsync(true);

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added Settings category filters, Backups search/summary/open-folder, Activity search/filter/copy with local times, Help/About polish, and dismissible in-app notification banners.
+
 ## 1.2.0
 
 - Expanded the shared dark/light theme with Success, Warning, Info, Focus, Elevated, and Sidebar tokens, plus reusable button, ComboBox, badge, banner, and empty-state styles.
