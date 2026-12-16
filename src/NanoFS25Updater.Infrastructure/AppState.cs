@@ -57,10 +57,14 @@ public sealed class AppState
         if (server.BaseUrl is null) server = server with { BaseUrl = new ServerProfile().BaseUrl };
         var download = settings.Download ?? new DownloadOptions();
         var release = settings.Release ?? new ReleaseSettings();
+        var defaults = new ServerProfile();
         return settings with
         {
             Server = server with
             {
+                Id = string.IsNullOrWhiteSpace(server.Id) ? defaults.Id : server.Id,
+                DisplayName = string.IsNullOrWhiteSpace(server.DisplayName) ? defaults.DisplayName : server.DisplayName,
+                Provider = string.IsNullOrWhiteSpace(server.Provider) ? defaults.Provider : server.Provider,
                 StatsSeconds = Clamp(server.StatsSeconds, 30, 3600, 60),
                 ManifestSeconds = Clamp(server.ManifestSeconds, 60, 86400, 900),
                 MapSeconds = Clamp(server.MapSeconds, 60, 86400, 300)
@@ -196,20 +200,21 @@ public sealed partial class ActivityLog(AppState state)
         foreach (var item in Read()) log.WriteLine(JsonSerializer.Serialize(item));
     }
 
-    private static string Clean(string message) => Secret().Replace(message.ReplaceLineEndings(" "), "[redacted]");
+    private static string Clean(string? message) =>
+        Secret().Replace((message ?? "").ReplaceLineEndings(" "), "[redacted]");
     [GeneratedRegex(@"(?i)\b(?:https?://\S+|(?:code|token|password)\s*=\s*[^&\s]+|[a-z]:[\\/][^\r\n]+)", RegexOptions.CultureInvariant, 250)]
     private static partial Regex Secret();
 }
 
 public sealed class UpdaterServices(AppState state, ServerHttp http, TransferClient transfer, ModInventory inventory, ActivityLog log)
 {
-    public IServerProvider Server(AppSettings settings) => settings.Server.Provider.ToLowerInvariant() switch
+    public IServerProvider Server(AppSettings settings) => (settings.Server.Provider ?? "giants").ToLowerInvariant() switch
     {
         "giants" => new GiantsProvider(settings.Server, http, state.ReadCode(settings.Server)),
         _ => throw new UpdaterException("The configured server provider is unavailable.")
     };
 
-    public IServerProvider Probe(ServerProfile profile, string? feedCode) => profile.Provider.ToLowerInvariant() switch
+    public IServerProvider Probe(ServerProfile profile, string? feedCode) => (profile.Provider ?? "giants").ToLowerInvariant() switch
     {
         "giants" => new GiantsProvider(profile, http, feedCode),
         _ => throw new UpdaterException("The configured server provider is unavailable.")

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Fixed startup `NullReferenceException` caused by garbage-collecting temporary transfer `CollectionViewSource` instances, which also closed the app when busy commands refreshed download views.
+- Added a process-wide unhandled exception handler so unexpected errors surface in the UI instead of terminating the process.
+- Hardened settings normalization for blank server provider/display name values and ignored invalid transfer-history rows.
+
 ## 1.2.1
 
 - Added Settings category filters, Backups search/summary/open-folder, Activity search/filter/copy with local times, Help/About polish, and dismissible in-app notification banners.

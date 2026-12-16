@@ -39,7 +39,9 @@ public partial class MainWindow : Window
     {
         if (!_vm.TrayEnabled) { DisposeTray(); return; }
         if (_tray is not null) return;
-        using var stream = Application.GetResourceStream(new Uri("pack://application:,,,/Assets/updater.ico"))!.Stream;
+        var resource = Application.GetResourceStream(new Uri("pack://application:,,,/Assets/updater.ico"));
+        if (resource?.Stream is null) { DisposeTray(); return; }
+        using var stream = resource.Stream;
         using var source = new System.Drawing.Icon(stream);
         _icon = (System.Drawing.Icon)source.Clone();
         _tray = new Forms.NotifyIcon { Icon = _icon, Text = "Nano's FS25 Updater", Visible = true };

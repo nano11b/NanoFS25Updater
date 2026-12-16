@@ -42,6 +42,9 @@ public sealed partial class MainViewModel : ObservableObject
     private readonly ObservableCollection<ModComparison> _mods = [];
     private readonly Dictionary<string, TransferProgress> _transfers = new(StringComparer.OrdinalIgnoreCase);
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromSeconds(4) };
+    // Keep CollectionViewSource alive: discarding it lets WPF detach the view and Refresh() throws NRE.
+    private readonly CollectionViewSource _activeDownloadsSource = new();
+    private readonly CollectionViewSource _downloadHistorySource = new();
 
     public MainViewModel(AppState state, GameDiscovery discovery, UpdaterServices updater, ActivityLog log, ApplicationUpdates updates)
     {
@@ -52,9 +55,11 @@ public sealed partial class MainViewModel : ObservableObject
         _updates = updates;
         Mods = CollectionViewSource.GetDefaultView(_mods);
         Mods.Filter = item => item is ModComparison row && Matches(row);
-        ActiveDownloads = new CollectionViewSource { Source = Transfers }.View;
+        _activeDownloadsSource.Source = Transfers;
+        ActiveDownloads = _activeDownloadsSource.View;
         ActiveDownloads.Filter = item => item is DownloadRow row && IsActiveTransfer(row.Stage);
-        DownloadHistory = new CollectionViewSource { Source = Transfers }.View;
+        _downloadHistorySource.Source = Transfers;
+        DownloadHistory = _downloadHistorySource.View;
         DownloadHistory.Filter = item => item is DownloadRow row && !IsActiveTransfer(row.Stage);
         FilteredBackups = CollectionViewSource.GetDefaultView(Backups);
         FilteredBackups.Filter = item => item is BackupRecord row && MatchesBackup(row);
@@ -472,6 +477,12 @@ public sealed partial class MainViewModel : ObservableObject
         _log.Write("error", $"{error.GetType().Name}{source} · {Message}");
     }
 
+    public void ReportUnhandled(Exception error)
+    {
+        Fail(error, "An unexpected error occurred.");
+        ShowBanner("Unexpected error", Message, "Error");
+    }
+
     private async Task PollAsync()
     {
         SetReadiness();
@@ -539,16 +550,16 @@ public sealed partial class MainViewModel : ObservableObject
         ActiveDownloads.Refresh();
         DownloadHistory.Refresh();
         ShowTransferProgress = Busy && (_syncing || Indeterminate || TotalProgress > 0
-            || Transfers.Any(row => IsActiveTransfer(row.Stage)));
+            || Transfers.Any(row => row is not null && IsActiveTransfer(row.Stage)));
     }
 
-    private static bool IsActiveTransfer(string stage) =>
+    private static bool IsActiveTransfer(string? stage) =>
         stage is "Downloading" or "Queued" or "Installing" or "Paused";
 
     private bool MatchesBackup(BackupRecord row) =>
         string.IsNullOrWhiteSpace(BackupSearch)
-        || row.FileName.Contains(BackupSearch, StringComparison.OrdinalIgnoreCase)
-        || row.Reason.Contains(BackupSearch, StringComparison.OrdinalIgnoreCase);
+        || (row.FileName?.Contains(BackupSearch, StringComparison.OrdinalIgnoreCase) == true)
+        || (row.Reason?.Contains(BackupSearch, StringComparison.OrdinalIgnoreCase) == true);
 
     partial void OnBackupSearchChanged(string value)
     {
