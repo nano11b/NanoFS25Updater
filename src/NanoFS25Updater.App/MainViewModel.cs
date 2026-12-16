@@ -486,6 +486,7 @@ public sealed partial class MainViewModel : ObservableObject
     private async Task PollAsync()
     {
         SetReadiness();
+        RefreshHolidayLights();
         if (_polling || Busy || !_settings.AutoCheck || Page == "Setup" || !_settings.SetupComplete || !HasFeedAccess()) return;
         _polling = true;
         try

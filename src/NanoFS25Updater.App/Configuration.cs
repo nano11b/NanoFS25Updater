@@ -38,6 +38,7 @@ public sealed partial class MainViewModel
     [ObservableProperty] private bool autoCheck = true;
     [ObservableProperty] private bool autoSync;
     [ObservableProperty] private bool notifications = true;
+    [ObservableProperty] private bool holidayLights;
     [ObservableProperty] private bool cachePack = true;
     [ObservableProperty] private bool preferIndividual = true;
     [ObservableProperty] private bool appUpdateAuto = true;
@@ -72,6 +73,8 @@ public sealed partial class MainViewModel
         AutoCheck = _settings.AutoCheck;
         AutoSync = _settings.AutoSync;
         Notifications = _settings.Notifications;
+        HolidayLights = _settings.HolidayLights;
+        RefreshHolidayLights();
         CachePack = _settings.Download.CachePack;
         PreferIndividual = _settings.Server.PreferIndividual;
         StatsInterval = _settings.Server.StatsSeconds.ToString();
@@ -337,6 +340,7 @@ public sealed partial class MainViewModel
         {
             GameDirectory = Empty(GameDirectory), GameProfile = Empty(ProfilePath), Server = server, Theme = Theme, Tray = Tray,
             MinimizeToTray = MinimizeToTray, AutoCheck = AutoCheck, AutoSync = AutoSync, Notifications = Notifications,
+            HolidayLights = HolidayLights,
             Download = new(Number(Concurrency, 1, 6, "Parallel downloads"), Number(Bandwidth, 0, 1024 * 1024, "Bandwidth limit"), CachePack),
             Release = new(release, ReleaseChannel, AppUpdateAuto)
         };
@@ -479,7 +483,16 @@ public sealed partial class MainViewModel
     partial void OnAutoCheckChanged(bool value) => NoteSettingsEdited();
     partial void OnAutoSyncChanged(bool value) => NoteSettingsEdited();
     partial void OnNotificationsChanged(bool value) => NoteSettingsEdited();
+    partial void OnHolidayLightsChanged(bool value)
+    {
+        NoteSettingsEdited();
+        RefreshHolidayLights();
+    }
     partial void OnCachePackChanged(bool value) => NoteSettingsEdited();
+
+    public bool ShowHolidayLights => HolidaySeason.LightsActive(HolidayLights, DateTimeOffset.Now);
+
+    private void RefreshHolidayLights() => OnPropertyChanged(nameof(ShowHolidayLights));
     partial void OnPreferIndividualChanged(bool value) => NoteSettingsEdited();
     partial void OnAppUpdateAutoChanged(bool value) => NoteSettingsEdited();
 
@@ -513,7 +526,7 @@ public sealed partial class MainViewModel
     private string SettingsFingerprint() => string.Join("\u001f",
         GameDirectory, ProfilePath, ServerAddress, Theme, ReleaseSource, ReleaseChannel,
         StatsInterval, ManifestInterval, MapInterval, Concurrency, Bandwidth,
-        Tray, MinimizeToTray, Startup, AutoCheck, AutoSync, Notifications, CachePack, PreferIndividual, AppUpdateAuto,
+        Tray, MinimizeToTray, Startup, AutoCheck, AutoSync, Notifications, HolidayLights, CachePack, PreferIndividual, AppUpdateAuto,
         EnteredCode is { Length: > 0 } ? "code" : "");
 
     private void RefreshSettingsView()
