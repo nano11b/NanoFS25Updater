@@ -60,12 +60,18 @@ public sealed partial class GiantsProvider(ServerProfile profile, ServerHttp htt
                 algorithm = null;
             if (algorithm is null && hash?.Length == 32 && useGiantsHash) algorithm = "GIANTS-MD5";
             long? size = long.TryParse(Attribute(element, "size"), CultureInfo.InvariantCulture, out var n) && n > 0 && n <= 12L << 30 ? n : null;
-            mods.Add(new(id, element.Value.Trim() is { Length: > 0 } title ? title[..Math.Min(title.Length, 180)] : id,
+            var title = TextNormalization.DecodeEntities(element.Value.Trim() is { Length: > 0 } raw
+                ? raw[..Math.Min(raw.Length, 180)] : null);
+            mods.Add(new(id, title is { Length: > 0 } ? title : id,
                 Attribute(element, "version"), hash, algorithm, zip, size, IsDlc: isDlc));
         }
         if (mods.Where(mod => mod.FileName is not null).GroupBy(mod => mod.FileName, StringComparer.OrdinalIgnoreCase).Any(g => g.Count() > 1))
             complete = false;
-        return new(Attribute(root, "name") ?? defaultName, game, Attribute(root, "version"), Attribute(root, "mapName"),
+        return new(
+            TextNormalization.DecodeEntities(Attribute(root, "name")) ?? defaultName,
+            game,
+            Attribute(root, "version"),
+            TextNormalization.DecodeEntities(Attribute(root, "mapName")),
             Number(slots, "numUsed"), Number(slots, "capacity"), Attribute(root, "dayTime"), mods, complete, DateTimeOffset.UtcNow);
     }
 

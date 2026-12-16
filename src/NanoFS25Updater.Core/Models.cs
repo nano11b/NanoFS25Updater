@@ -90,6 +90,7 @@ public sealed record ModComparison(RemoteMod? Remote, LocalMod? Local, ModStatus
     public string? LocalVersion => Local?.Version;
     public string? ServerVersion => Remote?.Version;
     public long? Size => Remote?.Size ?? Local?.Size;
+    public string SizeLabel => ByteFormatter.Format(Size);
     public string State => Status switch
     {
         ModStatus.UpToDate => "Up to date",

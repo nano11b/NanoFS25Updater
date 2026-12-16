@@ -27,6 +27,7 @@ public static class ModVersions
     public static string? DescribeGameVersion(string? installed, string? server)
     {
         if (string.IsNullOrWhiteSpace(installed) || string.IsNullOrWhiteSpace(server)) return null;
+        if (!VersionTrust.IsUsable(installed)) return null;
         if (Equivalent(installed, server)) return null;
         if (TryCompare(installed, server, out var order) && order < 0)
             return $"The installed game version {installed.Trim()} is older than the server version {server.Trim()}.";
