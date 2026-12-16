@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 1.2.1
+
 - Added Settings category filters, Backups search/summary/open-folder, Activity search/filter/copy with local times, Help/About polish, and dismissible in-app notification banners.
 - Improved DataGrid virtualization and deferred scrolling, guarded duplicate server refreshes while busy, and expanded style/regression tests.
 
