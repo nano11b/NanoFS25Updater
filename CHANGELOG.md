@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 1.2.2
+
 - Fixed startup `NullReferenceException` caused by garbage-collecting temporary transfer `CollectionViewSource` instances, which also closed the app when busy commands refreshed download views.
 - Added a process-wide unhandled exception handler so unexpected errors surface in the UI instead of terminating the process.
 - Hardened settings normalization for blank server provider/display name values and ignored invalid transfer-history rows.
