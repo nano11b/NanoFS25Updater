@@ -1,6 +1,7 @@
 using System.Buffers;
 using System.Globalization;
 using System.IO.Compression;
+using System.IO.Hashing;
 using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text;
@@ -111,28 +112,22 @@ public sealed class ModInventory
     public static long ExpansionLimit(long compressed) => compressed > (long.MaxValue - (4 << 20)) / 1200
         ? long.MaxValue : compressed * 1200 + (4 << 20);
 
-    private static readonly uint[] CrcTable = Enumerable.Range(0, 256).Select(n =>
-    {
-        uint c = (uint)n;
-        for (int bit = 0; bit < 8; bit++) c = (c & 1) == 0 ? c >> 1 : 0xedb88320u ^ (c >> 1);
-        return c;
-    }).ToArray();
     public static async Task<bool> ValidatePayloadAsync(Stream input, long size, uint checksum, CancellationToken token, Stream? output = null)
     {
         var buffer = ArrayPool<byte>.Shared.Rent(128 * 1024);
+        var crc = new Crc32();
         try
         {
-            uint crc = uint.MaxValue;
             long total = 0;
             int read;
             while ((read = await input.ReadAsync(buffer.AsMemory(), token)) != 0)
             {
                 total += read;
                 if (total > size) return false;
-                for (int i = 0; i < read; i++) crc = CrcTable[(crc ^ buffer[i]) & 0xff] ^ (crc >> 8);
+                crc.Append(buffer.AsSpan(0, read));
                 if (output is not null) await output.WriteAsync(buffer.AsMemory(0, read), token);
             }
-            return total == size && (crc ^ uint.MaxValue) == checksum;
+            return total == size && crc.GetCurrentHashAsUInt32() == checksum;
         }
         finally { ArrayPool<byte>.Shared.Return(buffer); }
     }

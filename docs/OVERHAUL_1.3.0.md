@@ -123,24 +123,24 @@ Exit criteria: all existing tests green; new foundation tests green; no behaviou
 
 ### Phase 3 — Download and synchronization engine
 
-1. Transfer job state machine + persisted queue metadata
-2. Resume key = URL + server hash + expected size (not whole-manifest fingerprint)
-3. Range capability probe; “drain” pause when ranges unsupported
-4. Separate download / verify / install limiters; global token-bucket bandwidth
-5. EWMA speed + aggregate ETA; HEAD/range size discovery when feed omits size
-6. Reduce redundant hashing (reuse candidate SHA-256; seed hash cache)
-7. Inventory scan progress + faster CRC
-8. Activity log async/batch writes
+1. [ ] Transfer job state machine + persisted queue metadata
+2. [x] Resume key = URL + server hash + expected size (not whole-manifest fingerprint)
+3. [ ] Range capability probe; “drain” pause when ranges unsupported
+4. [ ] Separate download / verify / install limiters; global token-bucket bandwidth
+5. [x] EWMA speed + aggregate ETA (size discovery when feed omits size still open)
+6. [ ] Reduce redundant hashing (reuse candidate SHA-256; seed hash cache)
+7. [x] Faster ZIP CRC via `System.IO.Hashing.Crc32` (scan progress still open)
+8. [ ] Activity log async/batch writes
 
 Exit criteria: integration tests cover retry, cancel, interrupted install recovery, pack-fallback gate; no integrity shortcut.
 
 ### Phase 4 — UI redesign foundation
 
-1. Token system redesign (agriculture dark + light + system) with named semantic colours for success/warning/error/info
-2. Shell: sidebar, header badges (state-coloured), footer, loading/empty primitives
-3. Control templates: buttons, inputs, DataGrid, scrollbars, tooltips, dialogs
-4. Responsive sidebar + wrap behaviour; DPI-safe text (no clipped primary actions)
-5. Preserve holiday lights (hit-test none, December gate, cheaper rebuild)
+1. [ ] Token system redesign (agriculture dark + light + system) with named semantic colours for success/warning/error/info
+2. [x] Shell header badges (state-coloured) + dashboard readiness summary
+3. [ ] Control templates: buttons, inputs, DataGrid, scrollbars, tooltips, dialogs
+4. [ ] Responsive sidebar + wrap behaviour; DPI-safe text (no clipped primary actions)
+5. [ ] Preserve holiday lights (hit-test none, December gate, cheaper rebuild) — already present; keep through redesign
 
 Exit criteria: visual language applied across all pages without functional regressions; style-order tests updated carefully.
 

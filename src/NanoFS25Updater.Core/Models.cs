@@ -104,6 +104,24 @@ public sealed record ModComparison(RemoteMod? Remote, LocalMod? Local, ModStatus
     };
     public bool CanArchive => Remote is null && Local is not null;
     public bool NeedsDownload => Remote is { IsDlc: false, FileName: not null } && (Status != ModStatus.UpToDate && (Status != ModStatus.UnableToVerify || !SourceMatched));
+    public bool NeedsAttention => NeedsDownload
+        || Status is ModStatus.PlatformDlc or ModStatus.UnableToVerify or ModStatus.Corrupted or ModStatus.InvalidArchive
+            or ModStatus.ChecksumMismatch or ModStatus.VersionMismatch or ModStatus.Outdated or ModStatus.Missing;
+    public string Detail => Status switch
+    {
+        ModStatus.UpToDate => "Local archive matches the server version and checksum.",
+        ModStatus.Missing => "This required ZIP is not present in the mods folder.",
+        ModStatus.Outdated => "A newer server version is published for this mod.",
+        ModStatus.VersionMismatch => "Local and server version strings disagree.",
+        ModStatus.ChecksumMismatch => "The archive version may match, but the checksum does not.",
+        ModStatus.Corrupted => "The ZIP failed CRC or structure checks.",
+        ModStatus.InvalidArchive => "The archive is not a usable FS25 mod ZIP.",
+        ModStatus.UnableToVerify => "Not enough trusted metadata to confirm compatibility.",
+        ModStatus.PlatformDlc => "Install this DLC through Steam, Xbox, or the Microsoft Store.",
+        ModStatus.NoLongerRequired => "The server no longer lists this archive as required.",
+        ModStatus.Personal => "This ZIP is unrelated to the active server list.",
+        _ => State
+    };
 }
 
 public sealed record PlatformMod(string Version, string Hash);

@@ -134,11 +134,21 @@
     </WrapPanel><WrapPanel><Button Content="Archive selected" Command="{Binding ArchiveCommand}" Margin="0,0,8,7" /><Button Content="Archive retired" Command="{Binding ArchiveCommand}" Margin="0,0,8,7" CommandParameter="Retired"/><Button Content="Archive all unrelated" Command="{Binding ArchiveCommand}" Margin="0,0,8,7" CommandParameter="Exact"/></WrapPanel><TextBlock Text="Archive actions create recoverable backups. Platform DLC is managed through your game platform." Style="{StaticResource Subtle}" Margin="0,1,0,10"/>
     <Border Style="{StaticResource EmptyState}" Margin="0,0,0,10" Visibility="{Binding ModsEmpty, Converter={StaticResource Visible}}">
       <StackPanel>
-        <TextBlock Text="No mods match this filter" Style="{StaticResource EmptyStateTitle}"/>
-        <TextBlock Text="Check for updates or clear the search to see the full inventory." Style="{StaticResource Subtle}" Margin="0,4,0,0"/>
+        <TextBlock Text="{Binding ModsEmptyTitle}" Style="{StaticResource EmptyStateTitle}"/>
+        <TextBlock Text="{Binding ModsEmptyDetail}" Style="{StaticResource Subtle}" Margin="0,4,0,0"/>
       </StackPanel>
     </Border>
-</StackPanel><DataGrid ItemsSource="{Binding Mods}" SelectedItem="{Binding SelectedMod}" Tag="{Binding}" AutomationProperties.Name="Server and local mod inventory">
+</StackPanel>
+    <DockPanel>
+      <Border DockPanel.Dock="Bottom" Style="{StaticResource Card}" Margin="0,10,0,0" Padding="14,10"
+              Visibility="{Binding SelectedModDetail, Converter={StaticResource NonEmpty}}">
+        <StackPanel>
+          <TextBlock Text="Mod details" FontWeight="SemiBold" Margin="0,0,0,4"/>
+          <TextBlock Text="{Binding SelectedModDetail}" Style="{StaticResource Subtle}" TextWrapping="Wrap"/>
+        </StackPanel>
+      </Border>
+      <DataGrid ItemsSource="{Binding Mods}" SelectedItem="{Binding SelectedMod}" Tag="{Binding}"
+                SelectionMode="Extended" AutomationProperties.Name="Server and local mod inventory">
        <DataGrid.ContextMenu><ContextMenu DataContext="{Binding PlacementTarget.Tag, RelativeSource={RelativeSource Self}}">
           <MenuItem Header="Archive selected ZIP" Command="{Binding ArchiveCommand}"/><MenuItem Header="Verify ZIPs" Command="{Binding VerifyCommand}"/>
        </ContextMenu></DataGrid.ContextMenu>
@@ -157,7 +167,8 @@
                   Command="{Binding DataContext.ArchiveRowCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}" CommandParameter="{Binding}"/>
        </DataTemplate></DataGridTemplateColumn.CellTemplate></DataGridTemplateColumn>
        </DataGrid.Columns>
-    </DataGrid></DockPanel></DataTemplate>
+    </DataGrid>
+    </DockPanel></DockPanel></DataTemplate>
 <DataTemplate x:Key="DownloadsPage"><ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"><StackPanel Margin="24,20,24,25">
   <TextBlock Text="Active transfers stay separate from completed and failed history." Style="{StaticResource PageDescription}" Margin="0,0,0,10"/>
   <WrapPanel>
@@ -175,7 +186,14 @@
       <DataGridTextColumn Header="Stage" Binding="{Binding Stage}" Width="*"/>
       <DataGridTextColumn Header="Transferred" Binding="{Binding Transfer}" Width="130"/>
       <DataGridTextColumn Header="Speed" Binding="{Binding Speed}" Width="100"/>
-      <DataGridTextColumn Header="ETA" Binding="{Binding Eta}" Width="80"/>
+      <DataGridTextColumn Header="ETA" Binding="{Binding Eta}" Width="90"/>
+      <DataGridTemplateColumn Header="Progress" Width="110">
+        <DataGridTemplateColumn.CellTemplate>
+          <DataTemplate>
+            <ProgressBar Minimum="0" Maximum="100" Value="{Binding Progress}" Height="8" Margin="4,0"/>
+          </DataTemplate>
+        </DataGridTemplateColumn.CellTemplate>
+      </DataGridTemplateColumn>
     </DataGrid.Columns>
   </DataGrid>
   <DockPanel Margin="0,0,0,8">

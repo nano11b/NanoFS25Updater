@@ -82,7 +82,11 @@ public sealed partial class MainViewModel : ObservableObject
         new("Downloads", "\uE896"), new("Backups", "\uE8B7"), new("Activity", "\uE823"),
         new("Settings", "\uE713"), new("Help and Support", "\uE897"), new("About", "\uE946")
     ];
-    public string[] Filters { get; } = ["All mods", "Missing", "Updates", "Verified", "Corrupted", "Personal", "No longer required", "Unverified and DLC"];
+    public string[] Filters { get; } =
+    [
+        "All mods", "Needs attention", "Missing", "Updates", "Verified", "Corrupted",
+        "Personal", "No longer required", "Unverified and DLC"
+    ];
     public string[] SettingsCategories { get; } = ["All", "Game", "Profile", "Mods", "Server", "Advanced"];
     public string[] ActivityFilters { get; } = ["All events", "Errors", "Warnings", "Info"];
     public ICollectionView Mods { get; }
@@ -563,7 +567,20 @@ public sealed partial class MainViewModel : ObservableObject
         RefreshModsEmpty();
     }
 
-    private void RefreshModsEmpty() => ModsEmpty = !Mods.Cast<object>().Any();
+    private void RefreshModsEmpty()
+    {
+        ModsEmpty = !Mods.Cast<object>().Any();
+        OnPropertyChanged(nameof(ModsEmptyTitle));
+        OnPropertyChanged(nameof(ModsEmptyDetail));
+        OnPropertyChanged(nameof(SelectedModDetail));
+    }
+
+    public string ModsEmptyTitle => _plan is null ? "No server comparison yet" : "No mods match this filter";
+    public string ModsEmptyDetail => _plan is null
+        ? "Check for updates to compare your local ZIPs with the server manifest."
+        : "Try Needs attention, clear the search, or choose All mods.";
+    public string SelectedModDetail => SelectedMod?.Detail ?? "";
+    partial void OnSelectedModChanged(ModComparison? value) => OnPropertyChanged(nameof(SelectedModDetail));
 
     private void RefreshTransferViews()
     {
@@ -642,6 +659,7 @@ public sealed partial class MainViewModel : ObservableObject
     private bool Matches(ModComparison row) => (string.IsNullOrWhiteSpace(Search) || row.Name.Contains(Search, StringComparison.OrdinalIgnoreCase)
         || row.FileName.Contains(Search, StringComparison.OrdinalIgnoreCase)) && (Filter switch
         {
+            "Needs attention" => row.NeedsAttention,
             "Missing" => row.Status == ModStatus.Missing,
             "Updates" => row.Status is ModStatus.Outdated or ModStatus.ChecksumMismatch or ModStatus.VersionMismatch,
             "Verified" => row.Status == ModStatus.UpToDate,

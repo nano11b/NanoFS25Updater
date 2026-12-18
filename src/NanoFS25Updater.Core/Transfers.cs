@@ -117,6 +117,9 @@ public sealed class TransferClient(ServerHttp http)
         {
             await using var input = await response.Content.ReadAsStreamAsync(token);
             double lastReport = -1;
+            double ewma = 0;
+            long sampleBytes = written;
+            double sampleAt = 0;
             long recheckSpace = written;
             while (true)
             {
@@ -141,7 +144,12 @@ public sealed class TransferClient(ServerHttp http)
                 }
                 if (elapsed - lastReport >= .25)
                 {
-                    progress?.Report(new(name, "Downloading", written, total, (written - offset) / Math.Max(elapsed, .01)));
+                    double window = Math.Max(elapsed - sampleAt, 0.01);
+                    double instant = (written - sampleBytes) / window;
+                    ewma = ewma <= 0 ? instant : ewma * 0.72 + instant * 0.28;
+                    sampleBytes = written;
+                    sampleAt = elapsed;
+                    progress?.Report(new(name, "Downloading", written, total, ewma));
                     lastReport = elapsed;
                 }
             }

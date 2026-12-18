@@ -147,7 +147,7 @@ public sealed partial class MainViewModel
         var index = Transfers.IndexOf(Transfers.FirstOrDefault(row => row.Name == progress.Name)!);
         var amount = progress.Bytes == 0 ? "—" : $"{Bytes(progress.Bytes)} / {Bytes(progress.Total)}";
         var speed = progress.Speed <= 0 ? "—" : Bytes((long)progress.Speed) + "/s";
-        var eta = progress.Remaining?.ToString(@"hh\:mm\:ss") ?? "—";
+        var eta = FormatEta(progress.Remaining);
         double percent = progress.Total > 0 ? 100.0 * progress.Bytes / progress.Total.Value : progress.Stage is "Installed" or "Downloaded" ? 100 : 0;
         var row = new DownloadRow(progress.Name, progress.Stage, amount, speed, eta, percent);
         if (index < 0) Transfers.Add(row);
@@ -158,10 +158,24 @@ public sealed partial class MainViewModel
             : progress.Count > 0 ? 100.0 * progress.Finished / progress.Count : percent;
         Indeterminate = active.Any(item => item.Total is null);
         TransferRevision++;
-        TransferSummary = active.Length > 0 ? $"{active.Length} downloading · {Bytes((long)active.Sum(item => item.Speed))}/s"
+        var aggregateSpeed = active.Sum(item => item.Speed);
+        var remainingBytes = active.Where(item => item.Total is not null).Sum(item => Math.Max(0, item.Total!.Value - item.Bytes));
+        var aggregateEta = aggregateSpeed > 0 && remainingBytes > 0
+            ? FormatEta(TimeSpan.FromSeconds(Math.Min(remainingBytes / aggregateSpeed, TimeSpan.MaxValue.TotalSeconds / 2)))
+            : null;
+        TransferSummary = active.Length > 0
+            ? $"{active.Length} downloading · {Bytes((long)aggregateSpeed)}/s"
+                + (aggregateEta is null ? "" : $" · ETA {aggregateEta}")
             : $"{progress.Stage} · {progress.Name}";
         RefreshTransferViews();
         SetReadiness();
+    }
+
+    private static string FormatEta(TimeSpan? remaining)
+    {
+        if (remaining is not { } eta || eta < TimeSpan.Zero) return "—";
+        if (eta.TotalHours >= 24) return $"{(int)eta.TotalHours}:{eta.Minutes:00}:{eta.Seconds:00}";
+        return eta.ToString(@"hh\:mm\:ss");
     }
 
     [RelayCommand] private Task ArchiveRowAsync(ModComparison? row)
