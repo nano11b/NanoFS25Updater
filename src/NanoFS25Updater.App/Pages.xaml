@@ -366,7 +366,7 @@
 
   <Border Style="{StaticResource Card}" Margin="0,0,0,12" Padding="16,14" Visibility="{Binding ShowSettingsServer, Converter={StaticResource Visible}}"><StackPanel>
     <TextBlock Text="Server Profiles" Style="{StaticResource Section}" Margin="0,0,0,8"/>
-    <TextBlock Text="Switching profiles does not change the game’s active mods directory until you explicitly edit it." Style="{StaticResource Subtle}" Margin="0,0,0,8"/>
+    <TextBlock Text="Switching profiles does not change the game’s active mods directory until you explicitly edit it. Removing a profile never deletes local mods." Style="{StaticResource Subtle}" Margin="0,0,0,8"/>
     <DockPanel Margin="0,0,0,8">
       <WrapPanel DockPanel.Dock="Right" Margin="8,0,0,0">
         <Button Content="Switch" Command="{Binding SwitchServerProfileCommand}" Margin="0,0,8,0" Style="{StaticResource Primary}" IsEnabled="{Binding SettingsActionsEnabled}" ToolTip="Activate the selected server profile"/>
@@ -378,6 +378,17 @@
                 SelectedValuePath="Id" DisplayMemberPath="Label" MinHeight="33" HorizontalAlignment="Stretch"
                 AutomationProperties.Name="Server profile"/>
     </DockPanel>
+    <TextBlock Text="New or rename display name" Style="{StaticResource Subtle}" Margin="0,0,0,4"/>
+    <TextBox Style="{StaticResource SettingsInput}" Text="{Binding NewServerProfileName, UpdateSourceTrigger=PropertyChanged}"
+             AutomationProperties.Name="New or rename server profile name" Margin="0,0,0,8"
+             ToolTip="Used when adding or renaming a server profile"/>
+    <WrapPanel Margin="0,0,0,10">
+      <Button Content="Add profile" Command="{Binding AddServerProfileCommand}" Margin="0,0,8,7" Style="{StaticResource Secondary}" IsEnabled="{Binding SettingsActionsEnabled}" ToolTip="Create a new empty server profile"/>
+      <Button Content="Rename" Command="{Binding RenameServerProfileCommand}" Margin="0,0,8,7" Style="{StaticResource Secondary}" IsEnabled="{Binding SettingsActionsEnabled}" ToolTip="Rename the selected profile"/>
+      <Button Content="Favorite" Command="{Binding ToggleFavoriteServerProfileCommand}" Margin="0,0,8,7" Style="{StaticResource Secondary}" IsEnabled="{Binding SettingsActionsEnabled}" ToolTip="Toggle favorite for the selected profile"/>
+      <Button Content="Set default" Command="{Binding SetDefaultServerProfileCommand}" Margin="0,0,8,7" Style="{StaticResource Secondary}" IsEnabled="{Binding SettingsActionsEnabled}" ToolTip="Use the selected profile as the default (upgrades will not overwrite it)"/>
+      <Button Content="Remove" Command="{Binding RemoveServerProfileCommand}" Margin="0,0,8,7" Style="{StaticResource Destructive}" IsEnabled="{Binding SettingsActionsEnabled}" ToolTip="Remove the selected profile without deleting mods"/>
+    </WrapPanel>
     <Border Style="{StaticResource StatusChip}" HorizontalAlignment="Left" Margin="0,0,0,8">
       <StackPanel>
         <TextBlock Text="{Binding SettingsConnectionStatus}" FontSize="13" FontWeight="SemiBold"/>

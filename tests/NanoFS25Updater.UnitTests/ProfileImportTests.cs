@@ -14,7 +14,11 @@ public sealed class ProfileImportTests
               "provider": "giants",
               "baseUrl": "https://farm-c.example:8200",
               "preferIndividual": false,
-              "statsSeconds": 90
+              "statsSeconds": 90,
+              "favorite": true,
+              "group": "Friends",
+              "iconKey": "farm",
+              "sortOrder": 3
             }
             """;
         var profile = ProfileImport.Parse(json);
@@ -23,6 +27,10 @@ public sealed class ProfileImportTests
         Assert.Equal("https://farm-c.example:8200/", profile.BaseUrl.AbsoluteUri);
         Assert.False(profile.PreferIndividual);
         Assert.Equal(90, profile.StatsSeconds);
+        Assert.True(profile.Favorite);
+        Assert.Equal("Friends", profile.Group);
+        Assert.Equal("farm", profile.IconKey);
+        Assert.Equal(3, profile.SortOrder);
         Assert.Null(profile.ModsDirectory);
     }
 

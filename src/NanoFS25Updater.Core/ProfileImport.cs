@@ -21,7 +21,11 @@ public static class ProfileImport
         bool? UseGiantsArchiveHash,
         int? StatsSeconds,
         int? ManifestSeconds,
-        int? MapSeconds);
+        int? MapSeconds,
+        bool? Favorite,
+        string? Group,
+        string? IconKey,
+        int? SortOrder);
 
     public static ServerProfile Parse(string json, ServerProfile? defaults = null)
     {
@@ -70,6 +74,10 @@ public static class ProfileImport
             StatsSeconds = draft.StatsSeconds ?? defaults.StatsSeconds,
             ManifestSeconds = draft.ManifestSeconds ?? defaults.ManifestSeconds,
             MapSeconds = draft.MapSeconds ?? defaults.MapSeconds,
+            Favorite = draft.Favorite ?? false,
+            Group = string.IsNullOrWhiteSpace(draft.Group) ? "" : draft.Group.Trim(),
+            IconKey = string.IsNullOrWhiteSpace(draft.IconKey) ? "server" : draft.IconKey.Trim(),
+            SortOrder = draft.SortOrder ?? 0,
             ModsDirectory = null
         };
     }

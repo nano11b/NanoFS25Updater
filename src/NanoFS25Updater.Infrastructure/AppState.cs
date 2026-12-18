@@ -16,6 +16,11 @@ public sealed record AppSettings
     public ServerProfile Server { get; init; } = new();
     /// <summary>Active server profile id. Mirrored into <see cref="Server"/> for 1.2.x compatibility.</summary>
     public string ActiveProfileId { get; init; } = "impulse101";
+    /// <summary>
+    /// Preferred startup/default profile. Never overwritten by upgrades when already set.
+    /// Falls back to <see cref="ActiveProfileId"/> when empty.
+    /// </summary>
+    public string DefaultProfileId { get; init; } = "";
     /// <summary>All configured server profiles. Null/empty documents migrate from <see cref="Server"/>.</summary>
     public IReadOnlyList<ServerProfile>? Profiles { get; init; }
     public string? GameDirectory { get; init; }
@@ -60,7 +65,8 @@ public sealed class AppState
         }
     }
 
-    public const int CurrentSchemaVersion = 1;
+    /// <summary>1 = multi-profile documents; 2 = favorites/groups/default profile metadata.</summary>
+    public const int CurrentSchemaVersion = 2;
 
     public static AppSettings Normalize(AppSettings settings)
     {
@@ -76,14 +82,23 @@ public sealed class AppState
         else if (!profiles.Any(p => p.Id.Equals(server.Id, StringComparison.OrdinalIgnoreCase)))
             profiles.Insert(0, server);
 
+        profiles = OrderProfiles(profiles);
+
         var activeId = string.IsNullOrWhiteSpace(settings.ActiveProfileId) ? server.Id : settings.ActiveProfileId.Trim();
         var active = profiles.FirstOrDefault(p => p.Id.Equals(activeId, StringComparison.OrdinalIgnoreCase)) ?? profiles[0];
+        var defaultId = string.IsNullOrWhiteSpace(settings.DefaultProfileId)
+            ? active.Id
+            : settings.DefaultProfileId.Trim();
+        if (!profiles.Any(p => p.Id.Equals(defaultId, StringComparison.OrdinalIgnoreCase)))
+            defaultId = active.Id;
+
         var download = settings.Download ?? new DownloadOptions();
         var release = settings.Release ?? new ReleaseSettings();
         return settings with
         {
             SchemaVersion = Math.Max(settings.SchemaVersion, CurrentSchemaVersion),
             ActiveProfileId = active.Id,
+            DefaultProfileId = defaultId,
             Profiles = profiles,
             Server = active,
             Theme = settings.Theme is "System" or "Light" or "Dark" ? settings.Theme : "Dark",
@@ -101,9 +116,22 @@ public sealed class AppState
         };
     }
 
+    private static List<ServerProfile> OrderProfiles(List<ServerProfile> profiles)
+    {
+        var ordered = profiles
+            .OrderBy(p => p.SortOrder)
+            .ThenBy(p => p.DisplayName, StringComparer.OrdinalIgnoreCase)
+            .ThenBy(p => p.Id, StringComparer.OrdinalIgnoreCase)
+            .Select((p, index) => p with { SortOrder = index })
+            .ToList();
+        return ordered;
+    }
+
     private static ServerProfile NormalizeProfile(ServerProfile server, ServerProfile defaults)
     {
         if (server.BaseUrl is null) server = server with { BaseUrl = defaults.BaseUrl };
+        var icon = string.IsNullOrWhiteSpace(server.IconKey) ? "server" : server.IconKey.Trim().ToLowerInvariant();
+        if (icon is not ("server" or "farm" or "star" or "map" or "wrench")) icon = "server";
         return server with
         {
             Id = string.IsNullOrWhiteSpace(server.Id) ? defaults.Id : server.Id.Trim(),
@@ -111,7 +139,10 @@ public sealed class AppState
             Provider = string.IsNullOrWhiteSpace(server.Provider) ? defaults.Provider : server.Provider.Trim(),
             StatsSeconds = Clamp(server.StatsSeconds, 30, 3600, 60),
             ManifestSeconds = Clamp(server.ManifestSeconds, 60, 86400, 900),
-            MapSeconds = Clamp(server.MapSeconds, 60, 86400, 300)
+            MapSeconds = Clamp(server.MapSeconds, 60, 86400, 300),
+            Group = (server.Group ?? "").Trim(),
+            IconKey = icon,
+            SortOrder = server.SortOrder < 0 ? 0 : server.SortOrder
         };
     }
 

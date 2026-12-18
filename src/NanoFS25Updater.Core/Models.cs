@@ -25,6 +25,16 @@ public sealed record ServerProfile
     public int StatsSeconds { get; init; } = 60;
     public int MapSeconds { get; init; } = 300;
     public int ManifestSeconds { get; init; } = 900;
+    /// <summary>Favorite for Servers browser filters. Default false for upgraded profiles.</summary>
+    public bool Favorite { get; init; }
+    /// <summary>Optional organizational group label (empty = ungrouped).</summary>
+    public string Group { get; init; } = "";
+    /// <summary>Manual sort key; lower values appear first. Normalized to a dense order when saving.</summary>
+    public int SortOrder { get; init; }
+    /// <summary>Built-in icon key (e.g. server, farm, star). Custom uploads deferred.</summary>
+    public string IconKey { get; init; } = "server";
+    /// <summary>UTC timestamp of last successful activation or connection check.</summary>
+    public DateTimeOffset? LastAccessedAt { get; init; }
     [JsonIgnore]
     public Uri? CommunityFeed =>
         Id == "impulse101" && string.Equals(Provider, "giants", StringComparison.OrdinalIgnoreCase)

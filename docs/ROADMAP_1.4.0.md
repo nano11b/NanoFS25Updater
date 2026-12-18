@@ -164,7 +164,7 @@ Legend: **Have** = usable today · **Partial** = foundation only · **Missing** 
 ## Progress checklist
 
 - [x] Phase 1 audit + this roadmap
-- [ ] Phase 2 server management
+- [~] Phase 2 server management — model + Settings CRUD (add/rename/remove/favorite/default); Servers page + switch preview next
 - [ ] Phase 3 mod library / cache / storage
 - [ ] Phase 4 monitoring / changes / readiness
 - [ ] Phase 5 automation / notifications / UI
