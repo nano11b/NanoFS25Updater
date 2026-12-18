@@ -164,7 +164,7 @@ Legend: **Have** = usable today · **Partial** = foundation only · **Missing** 
 ## Progress checklist
 
 - [x] Phase 1 audit + this roadmap
-- [~] Phase 2 server management — model + Settings CRUD + Servers browser + switch preview (check + banner; **gameSettings.xml auto-edit deferred**)
+- [~] Phase 2 server management — model + CRUD + reorder + Group/IconKey + Servers browser (cached status) + switch preview banner (**gameSettings.xml auto-edit** and **per-profile download/notif overrides** still deferred)
 - [ ] Phase 3 mod library / cache / storage
 - [ ] Phase 4 monitoring / changes / readiness
 - [ ] Phase 5 automation / notifications / UI

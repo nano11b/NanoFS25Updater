@@ -87,14 +87,14 @@
 </StackPanel></ScrollViewer></DataTemplate>
 <DataTemplate x:Key="ServersPage"><DockPanel Margin="24,20,24,25">
   <StackPanel DockPanel.Dock="Top">
-    <TextBlock Text="Configured server profiles. Live status is shown for the active profile; others stay Unknown until you switch (no background polling)." Style="{StaticResource PageDescription}" Margin="0,0,0,10"/>
+    <TextBlock Text="Configured server profiles. Live status is shown for the active profile; others use the last cached check (no background polling)." Style="{StaticResource PageDescription}" Margin="0,0,0,10"/>
     <WrapPanel Margin="0,0,0,10">
       <TextBox Width="220" Style="{StaticResource SearchField}" Text="{Binding ServerBrowserSearch, UpdateSourceTrigger=PropertyChanged}"
                AutomationProperties.Name="Search servers" ToolTip="Search by name, group, or id" Margin="0,0,8,7"/>
       <ComboBox Width="160" ItemsSource="{Binding ServerBrowserFilters}" SelectedItem="{Binding ServerBrowserFilter}"
                 AutomationProperties.Name="Filter servers" Margin="0,0,8,7"/>
       <Button Content="Refresh list" Command="{Binding RefreshServerBrowserListCommand}" Margin="0,0,8,7"
-              Style="{StaticResource Secondary}" ToolTip="Rebuild the browser from saved profiles and active live status"/>
+              Style="{StaticResource Secondary}" ToolTip="Rebuild the browser from saved profiles, cached snapshots, and active live status"/>
       <Button Content="Add in Settings" Command="{Binding NavigateCommand}" CommandParameter="Settings" Margin="0,0,8,7"
               Style="{StaticResource Secondary}" ToolTip="Open Server Profiles settings"/>
     </WrapPanel>
@@ -437,9 +437,19 @@
       <Button Content="Add profile" Command="{Binding AddServerProfileCommand}" Margin="0,0,8,7" Style="{StaticResource Secondary}" IsEnabled="{Binding SettingsActionsEnabled}" ToolTip="Create a new empty server profile"/>
       <Button Content="Rename" Command="{Binding RenameServerProfileCommand}" Margin="0,0,8,7" Style="{StaticResource Secondary}" IsEnabled="{Binding SettingsActionsEnabled}" ToolTip="Rename the selected profile"/>
       <Button Content="Favorite" Command="{Binding ToggleFavoriteServerProfileCommand}" Margin="0,0,8,7" Style="{StaticResource Secondary}" IsEnabled="{Binding SettingsActionsEnabled}" ToolTip="Toggle favorite for the selected profile"/>
+      <Button Content="Move up" Command="{Binding MoveServerProfileCommand}" CommandParameter="up" Margin="0,0,8,7" Style="{StaticResource Secondary}" IsEnabled="{Binding SettingsActionsEnabled}" ToolTip="Move the selected profile earlier in the ordered list"/>
+      <Button Content="Move down" Command="{Binding MoveServerProfileCommand}" CommandParameter="down" Margin="0,0,8,7" Style="{StaticResource Secondary}" IsEnabled="{Binding SettingsActionsEnabled}" ToolTip="Move the selected profile later in the ordered list"/>
       <Button Content="Set default" Command="{Binding SetDefaultServerProfileCommand}" Margin="0,0,8,7" Style="{StaticResource Secondary}" IsEnabled="{Binding SettingsActionsEnabled}" ToolTip="Use the selected profile as the default (upgrades will not overwrite it)"/>
       <Button Content="Remove" Command="{Binding RemoveServerProfileCommand}" Margin="0,0,8,7" Style="{StaticResource Destructive}" IsEnabled="{Binding SettingsActionsEnabled}" ToolTip="Remove the selected profile without deleting mods"/>
     </WrapPanel>
+    <TextBlock Text="Group label" Style="{StaticResource Subtle}" Margin="0,0,0,4"/>
+    <TextBox Style="{StaticResource SettingsInput}" Text="{Binding SettingsGroup, UpdateSourceTrigger=PropertyChanged}"
+             AutomationProperties.Name="Server profile group" Margin="0,0,0,8"
+             ToolTip="Optional group shown in the Servers browser (save settings to apply)"/>
+    <TextBlock Text="Icon key" Style="{StaticResource Subtle}" Margin="0,0,0,4"/>
+    <ComboBox ItemsSource="{Binding ProfileIconKeys}" SelectedItem="{Binding SettingsIconKey}" MinHeight="33"
+              Margin="0,0,0,10" AutomationProperties.Name="Server profile icon key"
+              ToolTip="Built-in icon key for the profile (custom uploads deferred)"/>
     <Border Style="{StaticResource StatusChip}" HorizontalAlignment="Left" Margin="0,0,0,8">
       <StackPanel>
         <TextBlock Text="{Binding SettingsConnectionStatus}" FontSize="13" FontWeight="SemiBold"/>

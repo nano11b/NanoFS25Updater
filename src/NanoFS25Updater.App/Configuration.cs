@@ -24,6 +24,8 @@ public sealed partial class MainViewModel
     [ObservableProperty] private string profilePath = "";
     [ObservableProperty] private string serverAddress = "";
     [ObservableProperty] private string settingsDisplayName = "";
+    [ObservableProperty] private string settingsGroup = "";
+    [ObservableProperty] private string settingsIconKey = "server";
     [ObservableProperty] private string theme = "Dark";
     [ObservableProperty] private string releaseSource = "";
     [ObservableProperty] private string releaseChannel = "stable";
@@ -67,6 +69,8 @@ public sealed partial class MainViewModel
         GameDirectory = _settings.GameDirectory ?? "";
         ProfilePath = _settings.GameProfile ?? "";
         SettingsDisplayName = _settings.Server.DisplayName ?? "Impulse101 - NYC";
+        SettingsGroup = _settings.Server.Group ?? "";
+        SettingsIconKey = string.IsNullOrWhiteSpace(_settings.Server.IconKey) ? "server" : _settings.Server.IconKey;
         ServerName = TextNormalization.DecodeEntities(_settings.Server.DisplayName)
             ?? _settings.Server.DisplayName
             ?? "Impulse101 - NYC";
@@ -338,9 +342,14 @@ public sealed partial class MainViewModel
             || release.Scheme != "https" || release.UserInfo.Length > 0 || release.Fragment.Length > 0))
             throw new UpdaterException("Enter an HTTPS application-update manifest URL.");
         var displayName = string.IsNullOrWhiteSpace(SettingsDisplayName) ? _settings.Server.DisplayName : SettingsDisplayName.Trim();
+        var group = (SettingsGroup ?? "").Trim();
+        if (group.Length > 40) group = group[..40];
+        var iconKey = string.IsNullOrWhiteSpace(SettingsIconKey) ? "server" : SettingsIconKey.Trim().ToLowerInvariant();
         var server = _settings.Server with
         {
             DisplayName = displayName,
+            Group = group,
+            IconKey = iconKey,
             BaseUrl = address, PreferIndividual = PreferIndividual, StatsSeconds = Number(StatsInterval, 30, 3600, "Status refresh"),
             ManifestSeconds = Number(ManifestInterval, 60, 86400, "Manifest refresh"), MapSeconds = Number(MapInterval, 60, 86400, "Map refresh")
         };
@@ -476,6 +485,8 @@ public sealed partial class MainViewModel
     partial void OnGameDirectoryChanged(string value) => NoteSettingsEdited();
     partial void OnProfilePathChanged(string value) => NoteSettingsEdited();
     partial void OnSettingsDisplayNameChanged(string value) => NoteSettingsEdited();
+    partial void OnSettingsGroupChanged(string value) => NoteSettingsEdited();
+    partial void OnSettingsIconKeyChanged(string value) => NoteSettingsEdited();
     partial void OnServerAddressChanged(string value)
     {
         OnPropertyChanged(nameof(CodeInputVisibility));
@@ -542,7 +553,8 @@ public sealed partial class MainViewModel
     }
 
     private string SettingsFingerprint() => string.Join("\u001f",
-        GameDirectory, ProfilePath, ServerAddress, SettingsDisplayName, Theme, ReleaseSource, ReleaseChannel,
+        GameDirectory, ProfilePath, ServerAddress, SettingsDisplayName, SettingsGroup, SettingsIconKey,
+        Theme, ReleaseSource, ReleaseChannel,
         StatsInterval, ManifestInterval, MapInterval, Concurrency, Bandwidth,
         Tray, MinimizeToTray, Startup, AutoCheck, AutoSync, Notifications, HolidayLights, CachePack, PreferIndividual, AppUpdateAuto,
         BackupRetentionDays, SelectedServerProfileId, EnteredCode is { Length: > 0 } ? "code" : "");

@@ -12,8 +12,10 @@ public sealed class ServersPageTests
         Assert.Contains("new(\"Servers\"", viewModel);
         Assert.Contains("Value=\"Servers\"", window);
         Assert.Contains("x:Key=\"ServersPage\"", pages);
-        Assert.Contains("Unknown · not polled", commands);
+        Assert.Contains("ManifestStore.ReadAsync", commands);
+        Assert.Contains("CachedServerOverview", commands);
         Assert.Contains("ActivateServerFromBrowserAsync", commands);
+        Assert.Contains("MoveServerProfileAsync", commands);
         Assert.DoesNotContain("new BitmapCache", File.ReadAllText(FindApp("HolidayLightsOverlay.cs")));
     }
 

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.IO;
@@ -46,8 +47,10 @@ public sealed partial class MainViewModel
     [ObservableProperty] private string serverBrowserSearch = "";
     [ObservableProperty] private string serverBrowserFilter = "All servers";
     [ObservableProperty] private bool serverBrowserEmpty = true;
+    private int _serverBrowserEpoch;
     public string[] ServerBrowserFilters { get; } =
         ["All servers", "Favorites", "Online", "Offline", "Unknown", "Active", "Recently used"];
+    public string[] ProfileIconKeys { get; } = ["server", "farm", "star", "map", "wrench"];
 
     private void RefreshServerProfileChoices()
     {
@@ -109,15 +112,20 @@ public sealed partial class MainViewModel
         };
     }
 
-    private void RefreshServerBrowser()
+    private void RefreshServerBrowser() => _ = RefreshServerBrowserAsync();
+
+    private async Task RefreshServerBrowserAsync()
     {
+        var epoch = ++_serverBrowserEpoch;
         EnsureServerBrowserView();
-        ServerBrowserRows.Clear();
         var defaultId = DefaultServerProfileId;
-        foreach (var profile in (_settings.Profiles ?? [_settings.Server])
-                     .OrderByDescending(p => p.Favorite)
-                     .ThenBy(p => p.SortOrder)
-                     .ThenBy(p => p.DisplayName, StringComparer.OrdinalIgnoreCase))
+        var profiles = (_settings.Profiles ?? [_settings.Server])
+            .OrderByDescending(p => p.Favorite)
+            .ThenBy(p => p.SortOrder)
+            .ThenBy(p => p.DisplayName, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        var rows = new List<ServerBrowserRow>(profiles.Count);
+        foreach (var profile in profiles)
         {
             bool active = profile.Id.Equals(_settings.ActiveProfileId, StringComparison.OrdinalIgnoreCase);
             string status, map, players, gameVersion, required, compatibility, pending, lastCheck, lastSync;
@@ -137,22 +145,24 @@ public sealed partial class MainViewModel
             }
             else
             {
-                // Do not poll inactive profiles here — show metadata only.
-                status = "Unknown · not polled";
-                map = "—";
-                players = "—";
-                gameVersion = "—";
-                required = "—";
-                compatibility = "Switch to check";
-                pending = "—";
-                lastCheck = profile.LastAccessedAt is { } accessed
-                    ? accessed.ToLocalTime().ToString("g")
-                    : "Not checked";
+                // Hydrate from on-disk cache only — never poll inactive profiles here.
+                var cached = await ManifestStore.ReadAsync(_state.DirectoryPath, profile);
+                var overview = cached is null
+                    ? CachedServerOverview.NeverChecked(profile.LastAccessedAt)
+                    : CachedServerOverview.FromSnapshot(cached);
+                status = overview.Status;
+                map = overview.Map;
+                players = overview.Players;
+                gameVersion = overview.GameVersion;
+                required = overview.RequiredMods;
+                compatibility = overview.Compatibility;
+                pending = overview.PendingSize;
+                lastCheck = overview.LastCheck;
                 lastSync = "—";
-                stale = true;
+                stale = overview.Stale;
             }
 
-            ServerBrowserRows.Add(new(
+            rows.Add(new(
                 profile.Id,
                 profile.DisplayName,
                 status,
@@ -170,6 +180,10 @@ public sealed partial class MainViewModel
                 profile.Id.Equals(defaultId, StringComparison.OrdinalIgnoreCase),
                 stale));
         }
+
+        if (epoch != _serverBrowserEpoch) return;
+        ServerBrowserRows.Clear();
+        foreach (var row in rows) ServerBrowserRows.Add(row);
         ServerBrowserEmpty = !FilteredServerBrowser.Cast<object>().Any();
         FilteredServerBrowser.Refresh();
         OnPropertyChanged(nameof(FilteredServerBrowser));
@@ -191,7 +205,24 @@ public sealed partial class MainViewModel
     }
 
     [RelayCommand]
-    private void RefreshServerBrowserList() => RefreshServerBrowser();
+    private Task RefreshServerBrowserList() => RefreshServerBrowserAsync();
+
+    [RelayCommand]
+    private async Task MoveServerProfileAsync(string? direction)
+    {
+        if (Busy) return;
+        int delta = string.Equals(direction, "up", StringComparison.OrdinalIgnoreCase) ? -1
+            : string.Equals(direction, "down", StringComparison.OrdinalIgnoreCase) ? 1
+            : 0;
+        if (delta == 0 || string.IsNullOrWhiteSpace(SelectedServerProfileId)) return;
+        var profiles = ProfileOrdering.Move(_settings.Profiles ?? [_settings.Server], SelectedServerProfileId, delta);
+        var active = profiles.First(p => p.Id.Equals(_settings.ActiveProfileId, StringComparison.OrdinalIgnoreCase));
+        _settings = AppState.Normalize(_settings with { Profiles = profiles.ToList(), Server = active });
+        await _state.SaveAsync(_settings);
+        LoadSettings();
+        Message = "Server profile order updated.";
+        _log.Write("settings", $"Reordered server profile {SelectedServerProfileId} ({direction}).");
+    }
 
     [RelayCommand]
     private async Task ActivateServerFromBrowserAsync(string? profileId)
