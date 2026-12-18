@@ -179,7 +179,11 @@ Expand unit + integration coverage for: settings migration, multi-profile isolat
 
 ### Phase 9 — Documentation and release prep
 
-Update README, USER_GUIDE, TROUBLESHOOTING, ARCHITECTURE, SERVER_CONFIGURATION, SECURITY, SYNCHRONIZATION, RELEASE_PROCESS, CHANGELOG. Produce `docs/DEVELOPMENT_REPORT_1.3.0.md`. Bump `Directory.Build.props` to **1.3.0**. Build installer/portable/SHA256SUMS; **do not publish** GitHub release or push update-server KV without approval.
+- [x] README, USER_GUIDE, SECURITY, SYNCHRONIZATION, CHANGELOG updates
+- [x] `docs/DEVELOPMENT_REPORT_1.3.0.md`
+- [x] `Directory.Build.props` → **1.3.0**
+- [ ] Build installer/portable/SHA256SUMS on Windows release host
+- [ ] Publish GitHub release / update-server KV **only with explicit approval**
 
 ## Suggested PR / commit cadence
 
