@@ -25,9 +25,37 @@ public partial class App : Application
             Shutdown();
             return;
         }
-        _services = UpdaterServices.Build();
-        MainWindow = new MainWindow(ActivatorUtilities.CreateInstance<MainViewModel>(_services));
-        MainWindow.Show();
+        try
+        {
+            _services = UpdaterServices.Build();
+            var log = _services.GetRequiredService<ActivityLog>();
+            log.Write("startup", "Application startup.");
+            log.Write("startup", "Dependency injection initialized.");
+            var viewModel = ActivatorUtilities.CreateInstance<MainViewModel>(_services);
+            log.Write("startup", "Main view model created.");
+            MainWindow = new MainWindow(viewModel);
+            log.Write("startup", "Main window created.");
+            MainWindow.Show();
+            log.Write("startup", "Main window shown.");
+        }
+        catch (Exception error)
+        {
+            try
+            {
+                MessageBox.Show(
+                    "The updater could not start.\n\n" + SanitizeStartupError(error),
+                    "Nano's FS25 Updater");
+            }
+            catch { /* last resort */ }
+            Shutdown(-1);
+        }
+    }
+
+    private static string SanitizeStartupError(Exception error)
+    {
+        var text = error.GetBaseException().Message ?? "Unknown error.";
+        if (text.Length > 400) text = text[..400] + "…";
+        return text;
     }
 
     private void OnDispatcherUnhandledException(object sender, DispatcherUnhandledExceptionEventArgs e)

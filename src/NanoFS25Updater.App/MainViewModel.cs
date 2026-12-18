@@ -218,22 +218,43 @@ public sealed partial class MainViewModel : ObservableObject
         : _settings.Server.BaseUrl.Scheme == "https" ? "HTTPS with certificate validation"
         : "Unencrypted HTTP · checksums confirm compatibility only";
 
+    public void NoteStartup(string milestone) => _log.Write("startup", milestone);
+
+    public void ReportShellRenderFailure()
+    {
+        ShowBanner(
+            "Display problem",
+            "The updater window opened but the interface did not render. Try disabling Holiday lighting under Settings → Appearance, or restart Windows graphics drivers.",
+            "Error");
+    }
+
     public async Task InitializeAsync()
     {
         _log.Write("startup", "Updater started.");
         try
         {
             _settings = await _state.LoadAsync();
+            _log.Write("startup", "Settings loaded.");
             LoadSettings();
+            _log.Write("startup", $"Theme initialized ({Theme}).");
             await DetectAsync(false);
+            _log.Write("startup", "Game and profile detection finished.");
             await LoadCachedMapAsync(CancellationToken.None);
             await LoadHistoryAsync();
             _previous = await ReadPreviousManifestAsync();
             if (!_settings.SetupComplete) { Navigate("Setup"); Message = "Follow setup to locate FS25 and connect to your server."; }
             else if (_settings.AutoCheck && HasFeedAccess()) await CheckAsync();
             if (_settings.Release is { AutoCheck: true, Manifest: not null }) await CheckApplicationUpdateAsync(false);
+            _log.Write("startup", $"Initial page loaded ({Page}).");
+            _log.Write("startup", "Background services started.");
+            _log.Write("startup", "Startup completed.");
         }
-        catch (Exception error) { Fail(error, "Could not initialize the updater."); }
+        catch (Exception error)
+        {
+            Fail(error, "Could not initialize the updater.");
+            ShowBanner("Startup problem", Message, "Error");
+            _log.Write("startup", "Startup failed: " + (error.GetBaseException().Message ?? "unknown"));
+        }
         _timer.Start();
     }
 

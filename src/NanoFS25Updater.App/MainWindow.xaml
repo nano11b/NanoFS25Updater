@@ -8,7 +8,6 @@
         Background="{DynamicResource Canvas}" Foreground="{DynamicResource Ink}">
     <Window.Resources>
         <local:EqualConverter x:Key="Equal"/>
-        <local:StatusToneBrushConverter x:Key="ToneBrush"/>
     </Window.Resources>
     <Grid>
         <Grid>

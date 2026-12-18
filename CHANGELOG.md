@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.1
+
+- Fixed a critical startup black-screen regression where holiday lighting used `BitmapCache` on a full-window overlay, which could leave the WPF client area unrendered (native title bar still visible). See `docs/STARTUP_REGRESSION_REPORT.md`.
+- Registered readiness tone brushes in `Styles.xaml` before page templates merge, and added startup milestone logging plus a shell render check.
+
 ## 1.3.0
 
 - Major overhaul: readiness tones, multi-server profiles (switch/duplicate/import/export), Settings category IA, dashboard readiness, Downloads queues, server latency/freshness markers, Join Server clipboard helper, and Needs attention mod filter. See `docs/OVERHAUL_1.3.0.md` and `docs/DEVELOPMENT_REPORT_1.3.0.md`.
