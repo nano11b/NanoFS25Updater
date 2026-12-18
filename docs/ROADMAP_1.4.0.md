@@ -167,7 +167,7 @@ Legend: **Have** = usable today · **Partial** = foundation only · **Missing** 
 - [x] Phase 2 server management — model + CRUD + reorder + Group/IconKey + Servers browser (cached status) + switch preview banner (**gameSettings.xml auto-edit** and **per-profile download/notif overrides** deferred)
 - [x] Phase 3 mod library / cache / storage — Mod Library, shared CAS, collections/compat, Storage page (cleanup preview only; hard links deferred)
 - [x] Phase 4 monitoring / changes / readiness — JSONL history + 24h/7d/30d text summaries + changes UI + dashboard checklist (no fake chart library; honesty labels)
-- [~] Phase 5 automation / notifications / UI — schedule gates, notification center, dry-run, nav groups (download polish ongoing)
+- [x] Phase 5 automation / notifications / UI — schedule gates, notification center, dry-run, nav groups, cache-reuse notes
 - [ ] Phase 6 QA + Windows visual
 - [ ] Phase 7 docs + packages (no auto-publish)
 
