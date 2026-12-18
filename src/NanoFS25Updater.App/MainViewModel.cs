@@ -18,7 +18,8 @@ using NanoFS25Updater.Infrastructure;
 
 namespace NanoFS25Updater.App;
 
-public sealed record Navigation(string Name, string Icon);
+public sealed record Navigation(string Name, string Icon, string Group = "");
+public sealed record NavigationGroup(string Key, IReadOnlyList<Navigation> Items);
 public sealed record LocationRow(string Name, string Value, string Target);
 public sealed record DownloadRow(string Name, string Stage, string Transfer, string Speed, string Eta, double Progress);
 
@@ -91,11 +92,31 @@ public sealed partial class MainViewModel : ObservableObject
     public string? EnteredCode { private get; set; }
     public IReadOnlyList<Navigation> NavigationItems { get; } =
     [
-        new("Dashboard", "\uE80F"), new("Servers", "\uE8F1"), new("Server", "\uE968"),
-        new("Mod Manager", "\uE8A9"), new("Mod Library", "\uE8CE"), new("Downloads", "\uE896"),
-        new("Backups", "\uE8B7"), new("Storage", "\uEDA2"), new("Activity", "\uE823"),
-        new("Settings", "\uE713"), new("Help and Support", "\uE897"), new("About", "\uE946")
+        new("Dashboard", "\uE80F", "Overview"),
+        new("Servers", "\uE8F1", "Overview"),
+        new("Server", "\uE968", "Overview"),
+        new("Mod Manager", "\uE8A9", "Mods"),
+        new("Mod Library", "\uE8CE", "Mods"),
+        new("Downloads", "\uE896", "Mods"),
+        new("Backups", "\uE8B7", "Management"),
+        new("Storage", "\uEDA2", "Management"),
+        new("Notifications", "\uEA8F", "Management"),
+        new("Activity", "\uE823", "Management"),
+        new("Settings", "\uE713", "App"),
+        new("Help and Support", "\uE897", "App"),
+        new("About", "\uE946", "App")
     ];
+    public IReadOnlyList<NavigationGroup> NavigationGroups { get; } =
+    [
+        new("Overview", [new("Dashboard", "\uE80F", "Overview"), new("Servers", "\uE8F1", "Overview"), new("Server", "\uE968", "Overview")]),
+        new("Mods", [new("Mod Manager", "\uE8A9", "Mods"), new("Mod Library", "\uE8CE", "Mods"), new("Downloads", "\uE896", "Mods")]),
+        new("Management", [
+            new("Backups", "\uE8B7", "Management"), new("Storage", "\uEDA2", "Management"),
+            new("Notifications", "\uEA8F", "Management"), new("Activity", "\uE823", "Management")
+        ]),
+        new("App", [new("Settings", "\uE713", "App"), new("Help and Support", "\uE897", "App"), new("About", "\uE946", "App")])
+    ];
+    // Flat list kept for smoke tests and any code that still enumerates NavigationItems.
     public string[] Filters { get; } =
     [
         "All mods", "Needs attention", "Missing", "Updates", "Verified", "Corrupted",
@@ -281,6 +302,7 @@ public sealed partial class MainViewModel : ObservableObject
         if (next == "Server") _ = RefreshServerIntelligenceAsync();
         if (next == "Mod Library") _ = RefreshModLibraryAsync();
         if (next == "Storage") RefreshStorage();
+        if (next == "Notifications") _ = RefreshNotificationCenterAsync();
         if (next == "Dashboard") RefreshReadinessChecklist();
         if (next == "Backups" && !Busy) _ = LoadBackupsAsync();
     }
@@ -579,6 +601,8 @@ public sealed partial class MainViewModel : ObservableObject
         SetReadiness();
         RefreshHolidayLights();
         if (_polling || Busy || !_settings.AutoCheck || Page == "Setup" || !_settings.SetupComplete || !HasFeedAccess()) return;
+        var localNow = DateTimeOffset.Now;
+        if (!SyncScheduleGate.AllowsAutoCheck(_settings.SyncSchedule, localNow)) return;
         _polling = true;
         try
         {
@@ -586,7 +610,16 @@ public sealed partial class MainViewModel : ObservableObject
             if (now >= _nextFull)
             {
                 await CheckAsync();
-                if (_settings.AutoSync && !_failed && !_offline && _settings.SetupComplete && !GameDiscovery.IsRunning() && _plan?.Mods.Any(m => m.NeedsDownload) == true)
+                bool diskReady = _profile is { Error: null, ModsDirectory: not null };
+                if (SyncScheduleGate.AllowsAutoSync(
+                        _settings.AutoSync,
+                        _settings.SyncSchedule,
+                        localNow,
+                        GameDiscovery.IsRunning(),
+                        Busy,
+                        _offline || _failed,
+                        diskReady)
+                    && _plan?.Mods.Any(m => m.NeedsDownload) == true)
                     await SyncAsync();
             }
             else if (Page == "Dashboard" && now >= _nextStatus)
@@ -607,8 +640,12 @@ public sealed partial class MainViewModel : ObservableObject
 
     private void Schedule()
     {
+        var localNow = DateTimeOffset.Now;
         _nextStatus = DateTimeOffset.UtcNow.AddSeconds(_settings.Server.StatsSeconds);
-        _nextFull = DateTimeOffset.UtcNow.AddSeconds(_settings.Server.ManifestSeconds);
+        _nextFull = SyncScheduleGate.NextFullCheck(
+            _settings.SyncSchedule,
+            localNow,
+            _settings.Server.ManifestSeconds).ToUniversalTime();
     }
 
     partial void OnBusyChanged(bool value)
@@ -829,7 +866,17 @@ public sealed partial class MainViewModel : ObservableObject
         var kind = text.Contains("fail", StringComparison.OrdinalIgnoreCase)
             || text.Contains("unavailable", StringComparison.OrdinalIgnoreCase) ? "Warning" : "Info";
         ShowBanner(title, text, kind);
+        _ = PersistNotificationAsync(title, text, kind);
         if (_settings.Notifications) Notify?.Invoke(title, text);
+    }
+
+    private async Task PersistNotificationAsync(string title, string text, string kind)
+    {
+        try { await new NotificationCenterStore(_state.DirectoryPath).AppendAsync(title, text, kind); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or UpdaterException)
+        {
+            _log.Write("warning", $"Notification center append failed: {ex.Message}");
+        }
     }
     private static bool Confirm(string message, string title) => MessageBox.Show(Application.Current.MainWindow,
         message, title, MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes;

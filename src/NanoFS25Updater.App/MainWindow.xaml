@@ -35,26 +35,37 @@
                     </StackPanel>
                 </Border>
                 <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                    <ItemsControl ItemsSource="{Binding NavigationItems}">
-                        <ItemsControl.ItemTemplate><DataTemplate>
-                            <Button Command="{Binding DataContext.NavigateCommand, RelativeSource={RelativeSource AncestorType=Window}}"
-                                    CommandParameter="{Binding Name}" ToolTip="{Binding Name}" AutomationProperties.Name="{Binding Name}">
-                                <Button.Style><Style TargetType="Button" BasedOn="{StaticResource NavButton}">
-                                    <Style.Triggers><DataTrigger Value="True"><DataTrigger.Binding>
-                                        <MultiBinding Converter="{StaticResource Equal}">
-                                            <Binding Path="Name"/><Binding Path="DataContext.Page" RelativeSource="{RelativeSource AncestorType=Window}"/>
-                                        </MultiBinding>
-                                    </DataTrigger.Binding><Setter Property="Background" Value="{DynamicResource NavSelected}"/><Setter Property="Foreground" Value="{DynamicResource Gold}"/></DataTrigger></Style.Triggers>
-                                </Style></Button.Style>
-                                <StackPanel Orientation="Horizontal">
-                                    <TextBlock Text="{Binding Icon}" FontFamily="Segoe MDL2 Assets" Width="22" VerticalAlignment="Center"
-                                               Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
-                                    <TextBlock Text="{Binding Name}" Margin="4,0,0,0"
-                                               Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                    <ItemsControl ItemsSource="{Binding NavigationGroups}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <StackPanel Margin="0,0,0,8">
+                                    <TextBlock Text="{Binding Key}" Foreground="{DynamicResource SidebarMuted}" FontSize="11" FontWeight="SemiBold"
+                                               Margin="12,8,8,4"
                                                Visibility="{Binding DataContext.SidebarExpanded, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource Visible}}"/>
+                                    <ItemsControl ItemsSource="{Binding Items}">
+                                        <ItemsControl.ItemTemplate><DataTemplate>
+                                            <Button Command="{Binding DataContext.NavigateCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                    CommandParameter="{Binding Name}" ToolTip="{Binding Name}" AutomationProperties.Name="{Binding Name}">
+                                                <Button.Style><Style TargetType="Button" BasedOn="{StaticResource NavButton}">
+                                                    <Style.Triggers><DataTrigger Value="True"><DataTrigger.Binding>
+                                                        <MultiBinding Converter="{StaticResource Equal}">
+                                                            <Binding Path="Name"/><Binding Path="DataContext.Page" RelativeSource="{RelativeSource AncestorType=Window}"/>
+                                                        </MultiBinding>
+                                                    </DataTrigger.Binding><Setter Property="Background" Value="{DynamicResource NavSelected}"/><Setter Property="Foreground" Value="{DynamicResource Gold}"/></DataTrigger></Style.Triggers>
+                                                </Style></Button.Style>
+                                                <StackPanel Orientation="Horizontal">
+                                                    <TextBlock Text="{Binding Icon}" FontFamily="Segoe MDL2 Assets" Width="22" VerticalAlignment="Center"
+                                                               Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
+                                                    <TextBlock Text="{Binding Name}" Margin="4,0,0,0"
+                                                               Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                                               Visibility="{Binding DataContext.SidebarExpanded, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource Visible}}"/>
+                                                </StackPanel>
+                                            </Button>
+                                        </DataTemplate></ItemsControl.ItemTemplate>
+                                    </ItemsControl>
                                 </StackPanel>
-                            </Button>
-                        </DataTemplate></ItemsControl.ItemTemplate>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
                     </ItemsControl>
                 </ScrollViewer>
             </DockPanel>
@@ -135,6 +146,7 @@
                         <DataTrigger Binding="{Binding Page}" Value="Downloads"><Setter Property="ContentTemplate" Value="{StaticResource DownloadsPage}"/></DataTrigger>
                         <DataTrigger Binding="{Binding Page}" Value="Backups"><Setter Property="ContentTemplate" Value="{StaticResource BackupsPage}"/></DataTrigger>
                         <DataTrigger Binding="{Binding Page}" Value="Storage"><Setter Property="ContentTemplate" Value="{StaticResource StoragePage}"/></DataTrigger>
+                        <DataTrigger Binding="{Binding Page}" Value="Notifications"><Setter Property="ContentTemplate" Value="{StaticResource NotificationsPage}"/></DataTrigger>
                         <DataTrigger Binding="{Binding Page}" Value="Activity"><Setter Property="ContentTemplate" Value="{StaticResource ActivityPage}"/></DataTrigger>
                         <DataTrigger Binding="{Binding Page}" Value="Settings"><Setter Property="ContentTemplate" Value="{StaticResource SettingsPage}"/></DataTrigger>
                         <DataTrigger Binding="{Binding Page}" Value="Help and Support"><Setter Property="ContentTemplate" Value="{StaticResource HelpPage}"/></DataTrigger>

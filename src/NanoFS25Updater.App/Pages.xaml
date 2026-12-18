@@ -13,6 +13,7 @@
         <TextBlock Text="{Binding MapName}" Foreground="#E0EADB" FontSize="15" Margin="0,0,0,13"/>
         <WrapPanel>
           <Button Content="Synchronize Server Mods" Command="{Binding SyncCommand}" Margin="0,0,8,7" Style="{StaticResource HeroAction}" IsEnabled="{Binding SettingsActionsEnabled}"/>
+          <Button Content="Preview sync" Command="{Binding PreviewSyncCommand}" Margin="0,0,8,7" Style="{StaticResource Secondary}" IsEnabled="{Binding SettingsActionsEnabled}" ToolTip="Dry-run: check and summarize without downloading"/>
           <Button Content="Join Server" Command="{Binding LaunchCommand}" Margin="0,0,8,7" Style="{StaticResource Secondary}" IsEnabled="{Binding SettingsActionsEnabled}" ToolTip="Launch FS25 and copy the live server name for Multiplayer → Join Game"/>
           <Button Content="Open Mods Folder" Command="{Binding OpenLocationCommand}" CommandParameter="mods" Margin="0,0,8,7" Style="{StaticResource Secondary}" IsEnabled="{Binding CanOpenMods}"/>
         </WrapPanel>
@@ -316,7 +317,9 @@
     <WrapPanel>
     <TextBox Width="220" Style="{StaticResource SearchField}" Text="{Binding Search, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Search mods" ToolTip="Search mod names and filenames" Margin="0,0,8,7"/>
     <ComboBox Width="152" ItemsSource="{Binding Filters}" SelectedItem="{Binding Filter}" AutomationProperties.Name="Filter mods" Margin="0,0,8,7"/>
-    <Button Content="Verify ZIPs" Command="{Binding VerifyCommand}" Margin="0,0,8,7" Style="{StaticResource Secondary}"/><Button Content="Sync required" Command="{Binding SyncCommand}" Margin="0,0,8,7" Style="{StaticResource Primary}"/>
+    <Button Content="Verify ZIPs" Command="{Binding VerifyCommand}" Margin="0,0,8,7" Style="{StaticResource Secondary}"/>
+    <Button Content="Preview sync" Command="{Binding PreviewSyncCommand}" Margin="0,0,8,7" Style="{StaticResource Secondary}" ToolTip="Dry-run without downloading or installing"/>
+    <Button Content="Sync required" Command="{Binding SyncCommand}" Margin="0,0,8,7" Style="{StaticResource Primary}"/>
     </WrapPanel><WrapPanel><Button Content="Archive selected" Command="{Binding ArchiveCommand}" Margin="0,0,8,7" /><Button Content="Archive retired" Command="{Binding ArchiveCommand}" Margin="0,0,8,7" CommandParameter="Retired"/><Button Content="Archive all unrelated" Command="{Binding ArchiveCommand}" Margin="0,0,8,7" CommandParameter="Exact"/></WrapPanel><TextBlock Text="Archive actions create recoverable backups. Platform DLC is managed through your game platform." Style="{StaticResource Subtle}" Margin="0,1,0,10"/>
     <Border Style="{StaticResource EmptyState}" Margin="0,0,0,10" Visibility="{Binding ModsEmpty, Converter={StaticResource Visible}}">
       <StackPanel>
@@ -356,7 +359,7 @@
     </DataGrid>
     </DockPanel></DockPanel></DataTemplate>
 <DataTemplate x:Key="DownloadsPage"><ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"><StackPanel Margin="24,20,24,25">
-  <TextBlock Text="Queued, active, failed, and completed transfers for the current synchronization session." Style="{StaticResource PageDescription}" Margin="0,0,0,10"/>
+  <TextBlock Text="Queued, active, failed, and completed transfers for the current synchronization session. Verified archives may be reused from the profile cache or shared library cache (safe copy)." Style="{StaticResource PageDescription}" Margin="0,0,0,10"/>
   <WrapPanel>
     <Button Content="Pause" Command="{Binding PauseCommand}" Margin="0,0,8,7" Style="{StaticResource Secondary}"/>
     <Button Content="Resume or retry" Command="{Binding ResumeCommand}" Margin="0,0,8,7" Style="{StaticResource Primary}"/>
@@ -459,6 +462,33 @@
       <DataGridTextColumn Header="Files" Binding="{Binding FileCount}" Width="70"/>
       <DataGridTextColumn Header="Size" Binding="{Binding SizeLabel}" Width="90"/>
       <DataGridTextColumn Header="Notes" Binding="{Binding Note}" Width="*" MinWidth="140"/>
+    </DataGrid.Columns>
+  </DataGrid>
+</DockPanel></DataTemplate>
+<DataTemplate x:Key="NotificationsPage"><DockPanel Margin="24,20,24,25">
+  <StackPanel DockPanel.Dock="Top">
+    <TextBlock Text="In-app notification history. Tray toasts remain optional under Settings → Notifications." Style="{StaticResource PageDescription}" Margin="0,0,0,10"/>
+    <TextBlock Text="{Binding NotificationCenterSummary}" Style="{StaticResource Subtle}" Margin="0,0,0,10"/>
+    <WrapPanel Margin="0,0,0,10">
+      <Button Content="Refresh" Command="{Binding RefreshNotificationCenterCommand}" Margin="0,0,8,7" Style="{StaticResource Secondary}"/>
+      <Button Content="Mark all read" Command="{Binding MarkNotificationsReadCommand}" Margin="0,0,8,7" Style="{StaticResource Secondary}"/>
+    </WrapPanel>
+    <Border Style="{StaticResource EmptyState}" Margin="0,0,0,10" Visibility="{Binding NotificationCenterEmpty, Converter={StaticResource Visible}}">
+      <StackPanel>
+        <TextBlock Text="No notifications yet" Style="{StaticResource EmptyStateTitle}"/>
+        <TextBlock Text="Sync results, dry-run previews, and server change alerts appear here." Style="{StaticResource Subtle}" Margin="0,4,0,0"/>
+      </StackPanel>
+    </Border>
+  </StackPanel>
+  <DataGrid ItemsSource="{Binding NotificationCenterItems}" AutoGenerateColumns="False" IsReadOnly="True"
+            SelectionMode="Single" HeadersVisibility="Column" CanUserAddRows="False"
+            AutomationProperties.Name="Notification center">
+    <DataGrid.Columns>
+      <DataGridTextColumn Header="When" Binding="{Binding At, StringFormat=g}" Width="150"/>
+      <DataGridTextColumn Header="Kind" Binding="{Binding Kind}" Width="90"/>
+      <DataGridTextColumn Header="Title" Binding="{Binding Title}" Width="*" MinWidth="120"/>
+      <DataGridTextColumn Header="Details" Binding="{Binding Body}" Width="2*" MinWidth="160"/>
+      <DataGridCheckBoxColumn Header="Read" Binding="{Binding Read}" Width="60"/>
     </DataGrid.Columns>
   </DataGrid>
 </DockPanel></DataTemplate>
@@ -659,6 +689,20 @@
       <CheckBox Content="Check for server changes automatically" IsChecked="{Binding AutoCheck}" ToolTip="Check the server on the configured schedule" Margin="0,0,12,8"/>
       <CheckBox Content="Download and install required mods automatically after a check" IsChecked="{Binding AutoSync}" ToolTip="Install required mods after a live check while the game is closed" Margin="0,0,12,8"/>
     </WrapPanel>
+    <TextBlock Text="Schedule mode" Style="{StaticResource Subtle}" Margin="0,4,0,4"/>
+    <ComboBox ItemsSource="{Binding SyncScheduleModes}" SelectedItem="{Binding SyncScheduleMode}" MinHeight="33" Width="160" HorizontalAlignment="Left" Margin="0,0,0,8"
+              AutomationProperties.Name="Sync schedule mode" ToolTip="interval keeps ManifestSeconds; daily/weekly use local clock; off disables auto sync timing"/>
+    <WrapPanel>
+      <StackPanel Margin="0,0,9,9"><TextBlock Text="Local hour (0–23)" Style="{StaticResource Subtle}" Margin="0,0,0,4"/>
+        <TextBox Style="{StaticResource SettingsInput}" Text="{Binding SyncScheduleHour, UpdateSourceTrigger=PropertyChanged}" Width="90" MaxLength="2" AutomationProperties.Name="Sync schedule hour"/></StackPanel>
+      <StackPanel Margin="0,0,9,9"><TextBlock Text="Weekly days" Style="{StaticResource Subtle}" Margin="0,0,0,4"/>
+        <TextBox Style="{StaticResource SettingsInput}" Text="{Binding SyncScheduleDays, UpdateSourceTrigger=PropertyChanged}" Width="180" ToolTip="everyday or mon,wed,fri" AutomationProperties.Name="Sync schedule days"/></StackPanel>
+      <StackPanel Margin="0,0,9,9"><TextBlock Text="Maintenance start hour" Style="{StaticResource Subtle}" Margin="0,0,0,4"/>
+        <TextBox Style="{StaticResource SettingsInput}" Text="{Binding MaintenanceStartHour, UpdateSourceTrigger=PropertyChanged}" Width="90" MaxLength="2" ToolTip="Optional local hour; leave blank for always" AutomationProperties.Name="Maintenance start hour"/></StackPanel>
+      <StackPanel Margin="0,0,9,9"><TextBlock Text="Maintenance end hour" Style="{StaticResource Subtle}" Margin="0,0,0,4"/>
+        <TextBox Style="{StaticResource SettingsInput}" Text="{Binding MaintenanceEndHour, UpdateSourceTrigger=PropertyChanged}" Width="90" MaxLength="2" ToolTip="Optional local hour; overnight windows supported" AutomationProperties.Name="Maintenance end hour"/></StackPanel>
+    </WrapPanel>
+    <TextBlock Text="{Binding SyncScheduleDescription}" Style="{StaticResource Subtle}" TextWrapping="Wrap"/>
   </StackPanel></Border>
 
   <Border Style="{StaticResource Card}" Margin="0,0,0,12" Padding="16,14" Visibility="{Binding ShowSettingsMods, Converter={StaticResource Visible}}"><StackPanel>
