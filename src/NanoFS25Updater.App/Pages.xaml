@@ -19,14 +19,29 @@
     </StackPanel>
 </Border>
     <Border Style="{StaticResource Card}" Margin="0,12,0,0" Padding="14,12">
-      <DockPanel LastChildFill="True">
-        <Ellipse DockPanel.Dock="Left" Height="10" Width="10" Margin="0,0,10,0" VerticalAlignment="Center" Fill="{Binding ReadinessTone, Converter={StaticResource ToneBrush}}"/>
-        <TextBlock DockPanel.Dock="Right" Text="{Binding ApplicationUpdateStatus}" Style="{StaticResource Subtle}" Margin="12,0,0,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
-        <StackPanel>
-          <TextBlock Text="{Binding Readiness}" FontWeight="SemiBold" FontSize="16"/>
-          <TextBlock Text="{Binding ChangeSummary}" Style="{StaticResource Subtle}" Margin="0,3,0,0"/>
-        </StackPanel>
-      </DockPanel>
+      <StackPanel>
+        <DockPanel LastChildFill="True">
+          <Ellipse DockPanel.Dock="Left" Height="10" Width="10" Margin="0,0,10,0" VerticalAlignment="Center" Fill="{Binding ReadinessTone, Converter={StaticResource ToneBrush}}"/>
+          <TextBlock DockPanel.Dock="Right" Text="{Binding ApplicationUpdateStatus}" Style="{StaticResource Subtle}" Margin="12,0,0,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+          <StackPanel>
+            <TextBlock Text="{Binding Readiness}" FontWeight="SemiBold" FontSize="16"/>
+            <TextBlock Text="{Binding ChangeSummary}" Style="{StaticResource Subtle}" Margin="0,3,0,0"/>
+          </StackPanel>
+        </DockPanel>
+        <ItemsControl ItemsSource="{Binding ReadinessChecklist}" Margin="0,10,0,0">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate>
+              <DockPanel Margin="0,3">
+                <TextBlock DockPanel.Dock="Right" Text="{Binding State}" Style="{StaticResource Subtle}" Margin="8,0,0,0"/>
+                <StackPanel>
+                  <TextBlock Text="{Binding Label}" FontSize="13" FontWeight="SemiBold"/>
+                  <TextBlock Text="{Binding Detail}" Style="{StaticResource Subtle}" FontSize="12" TextWrapping="Wrap"/>
+                </StackPanel>
+              </DockPanel>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </StackPanel>
     </Border>
     <Border Style="{StaticResource WarningBanner}" Margin="0,12,0,0" Visibility="{Binding GameVersionNote, Converter={StaticResource NonEmpty}}">
       <TextBlock Text="{Binding GameVersionNote}" TextWrapping="Wrap"/>
@@ -170,6 +185,44 @@
       <ItemsControl.ItemTemplate>
         <DataTemplate>
           <TextBlock Text="{Binding}" Style="{StaticResource Subtle}" Margin="0,2,0,2"/>
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
+  </StackPanel></Border>
+  <Border Style="{StaticResource Card}" Margin="0,0,0,12"><StackPanel>
+    <DockPanel Margin="0,0,0,8">
+      <Button DockPanel.Dock="Right" Content="Refresh history" Command="{Binding RefreshServerIntelligenceCommand}"
+              Style="{StaticResource Secondary}" Margin="8,0,0,0"/>
+      <TextBlock Text="History windows" Style="{StaticResource Section}" VerticalAlignment="Center"/>
+    </DockPanel>
+    <TextBlock Text="{Binding ServerHistoryHonesty}" Style="{StaticResource Subtle}" Margin="0,0,0,8" TextWrapping="Wrap"/>
+    <ItemsControl ItemsSource="{Binding ServerHistoryWindows}">
+      <ItemsControl.ItemTemplate>
+        <DataTemplate>
+          <Border Style="{StaticResource StatusChip}" Margin="0,0,8,8" Padding="10,8">
+            <StackPanel>
+              <TextBlock Text="{Binding WindowLabel}" FontWeight="SemiBold"/>
+              <TextBlock Text="{Binding OnlineLabel}" Style="{StaticResource Subtle}" FontSize="12"/>
+              <TextBlock Text="{Binding LatencyLabel}" Style="{StaticResource Subtle}" FontSize="12"/>
+              <TextBlock Text="{Binding FingerprintChanges, StringFormat=Fingerprint changes: {0}}" Style="{StaticResource Subtle}" FontSize="12"/>
+            </StackPanel>
+          </Border>
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+      <ItemsControl.ItemsPanel>
+        <ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate>
+      </ItemsControl.ItemsPanel>
+    </ItemsControl>
+    <TextBlock Text="Manifest changes" Style="{StaticResource Subtle}" FontWeight="SemiBold" Margin="0,8,0,6"/>
+    <TextBlock Text="No fingerprint changes recorded yet." Style="{StaticResource Subtle}"
+               Visibility="{Binding ServerChangesEmpty, Converter={StaticResource Visible}}"/>
+    <ItemsControl ItemsSource="{Binding ServerChangeEvents}">
+      <ItemsControl.ItemTemplate>
+        <DataTemplate>
+          <DockPanel Margin="0,2">
+            <TextBlock DockPanel.Dock="Right" Text="{Binding At, StringFormat=g}" Style="{StaticResource Subtle}" Margin="8,0,0,0"/>
+            <TextBlock Text="{Binding Summary}" Style="{StaticResource Subtle}" TextWrapping="Wrap"/>
+          </DockPanel>
         </DataTemplate>
       </ItemsControl.ItemTemplate>
     </ItemsControl>

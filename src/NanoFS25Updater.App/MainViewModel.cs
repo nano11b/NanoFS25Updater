@@ -278,8 +278,10 @@ public sealed partial class MainViewModel : ObservableObject
         if (next == "Setup") { WizardStep = 0; SetWizard(); }
         if (next == "Activity") RefreshActivity();
         if (next == "Servers") RefreshServerBrowser();
+        if (next == "Server") _ = RefreshServerIntelligenceAsync();
         if (next == "Mod Library") _ = RefreshModLibraryAsync();
         if (next == "Storage") RefreshStorage();
+        if (next == "Dashboard") RefreshReadinessChecklist();
         if (next == "Backups" && !Busy) _ = LoadBackupsAsync();
     }
 
@@ -421,6 +423,7 @@ public sealed partial class MainViewModel : ObservableObject
         LastCheck = snapshot.CheckedAt.LocalDateTime.ToString("g");
         RefreshFreshness(snapshot.CheckedAt, offline: false);
         NoteConnectionHistory($"Connected · {snapshot.Name} · {LastCheck}");
+        _ = RecordServerObservationAsync(snapshot, online: true, note: "live check");
         if (double.TryParse(snapshot.DayTime, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture,
             out var time) && time is >= 0 and < 86_400_000) InGameTime = TimeSpan.FromMilliseconds(time).ToString(@"hh\:mm");
         else InGameTime = snapshot.DayTime ?? "Unavailable";
@@ -500,6 +503,7 @@ public sealed partial class MainViewModel : ObservableObject
         ReadinessTone = ReadinessLogic.Tone(ReadinessState);
         ServerTone = ReadinessLogic.ServerTone(ServerStatus);
         SyncTone = ReadinessLogic.SyncTone(SyncStatus);
+        RefreshReadinessChecklist();
         DownloadTone = _syncing && Busy ? StatusTone.Busy : StatusTone.Neutral;
         GameInstallTone = GameInstallStatus == "Game ready" ? StatusTone.Success
             : GameInstallStatus.Contains("unavailable", StringComparison.OrdinalIgnoreCase)
@@ -768,7 +772,9 @@ public sealed partial class MainViewModel : ObservableObject
         LastCheck = cached.CheckedAt.LocalDateTime.ToString("g") + " (cached)";
         RefreshFreshness(cached.CheckedAt, offline: true);
         ServerLatency = "Unavailable";
+        _lastLatencyMs = null;
         NoteConnectionHistory($"Offline · cached {LastCheck}");
+        _ = RecordServerObservationAsync(cached, online: false, note: "offline · cached");
         if (_profile is { Error: null, ModsDirectory: not null })
         {
             var plan = await Task.Run(() => CreateSync().CompareSnapshotAsync(cached, token), token);
@@ -781,6 +787,7 @@ public sealed partial class MainViewModel : ObservableObject
 
     private void RecordLatency(TimeSpan elapsed, bool live)
     {
+        _lastLatencyMs = live ? (int)Math.Clamp(Math.Round(elapsed.TotalMilliseconds), 0, int.MaxValue) : null;
         ServerLatency = live ? ServerFreshness.FormatLatency(elapsed) : "Unavailable";
     }
 
