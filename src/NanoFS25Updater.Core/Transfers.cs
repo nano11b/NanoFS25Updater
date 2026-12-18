@@ -6,6 +6,20 @@ using System.Net.Http.Headers;
 namespace NanoFS25Updater.Core;
 
 public sealed record TransferReceipt(long Bytes, string? ETag, DateTimeOffset? LastModified);
+
+/// <summary>
+/// Builds stable resume keys for partial downloads. Prefer per-archive identity over whole-manifest fingerprints
+/// so unrelated manifest edits do not discard valid .part files.
+/// </summary>
+public static class TransferKeys
+{
+    public static string ForArchive(Uri uri, string? serverHash, long? size)
+    {
+        var material = uri.AbsoluteUri + "\n" + (serverHash ?? "") + "\n" + (size?.ToString() ?? "");
+        return Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(material)))[..40];
+    }
+}
+
 public sealed class TransferClient(ServerHttp http)
 {
     private sealed record Partial(string Key, string ETag);

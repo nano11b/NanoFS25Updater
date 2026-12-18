@@ -5,7 +5,7 @@
 3. Confirm the FS25 user-data folder. If no settings file exists, start and close FS25 once. Select your own gameSettings.xml if you use a custom profile.
 4. Connect to Impulse 101 through the built-in public community feed. For a custom server, enter the code supplied privately by that server’s administrator. The official game and launcher may still require normal account sign-in.
 5. Review the required ZIPs. Choose **Synchronize Server Mods** with FS25 closed. Downloads may be large if the server requires the full pack.
-6. Review the readiness badge and the Mod Manager. Install any **Platform DLC** entries using your edition’s storefront. Launch FS25 and search for the server in **Multiplayer → Join Game**.
+6. Review the readiness badge and the Mod Manager. Install any **Platform DLC** entries using your edition’s storefront. Use **Join Server** to launch FS25 and copy the live server name, then paste or search for it in **Multiplayer → Join Game** (Farming Simulator 25 does not support connect-by-IP from the launcher).
 
 Settings can validate folder access, set a bandwidth cap, configure refresh intervals, move the app to the notification area, and run setup again. Automatic installation, startup with Windows, and the tray are opt-in. Automatic installation runs only after setup is complete, only when that option is enabled, and only after a live server check. New installations start with the dark theme. Light and system themes remain available, and a saved theme is kept.
 

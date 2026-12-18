@@ -105,7 +105,8 @@ public sealed class Synchronizer(IServerProvider server, TransferClient transfer
             try
             {
                 log?.Invoke("download", $"Downloading {row.FileName}.");
-                await transfers.DownloadAsync(uri, destination, first.Fingerprint, ModInventory.MaxModBytes,
+                var resumeKey = TransferKeys.ForArchive(uri, row.Remote!.ServerHash, row.Remote.Size);
+                await transfers.DownloadAsync(uri, destination, resumeKey, ModInventory.MaxModBytes,
                     individualOptions, progress, row.FileName, cancellation);
                 downloads[row.FileName] = (destination, await ValidateAsync(destination, row.Remote!, cancellation));
                 progress?.Report(new(row.FileName, "Verified archive", Finished: Interlocked.Increment(ref done), Count: pending.Length));

@@ -12,16 +12,27 @@
         <TextBlock Text="{Binding ServerName}" Foreground="#FFFFFF" FontSize="34" FontWeight="SemiBold" Margin="0,0,0,3"/>
         <TextBlock Text="{Binding MapName}" Foreground="#E0EADB" FontSize="15" Margin="0,0,0,13"/>
         <WrapPanel>
-          <Button Content="Synchronize Server Mods" Command="{Binding SyncCommand}" Margin="0,0,8,7" Style="{StaticResource HeroAction}"/>
-          <Button Content="Join Server" Command="{Binding LaunchCommand}" Margin="0,0,8,7" Style="{StaticResource Secondary}" ToolTip="Launch FS25 and copy the live server name for Multiplayer → Join Game"/>
+          <Button Content="Synchronize Server Mods" Command="{Binding SyncCommand}" Margin="0,0,8,7" Style="{StaticResource HeroAction}" IsEnabled="{Binding SettingsActionsEnabled}"/>
+          <Button Content="Join Server" Command="{Binding LaunchCommand}" Margin="0,0,8,7" Style="{StaticResource Secondary}" IsEnabled="{Binding SettingsActionsEnabled}" ToolTip="Launch FS25 and copy the live server name for Multiplayer → Join Game"/>
+          <Button Content="Open Mods Folder" Command="{Binding OpenLocationCommand}" CommandParameter="mods" Margin="0,0,8,7" Style="{StaticResource Secondary}" IsEnabled="{Binding CanOpenMods}"/>
         </WrapPanel>
     </StackPanel>
 </Border>
+    <Border Style="{StaticResource Card}" Margin="0,12,0,0" Padding="14,12">
+      <DockPanel LastChildFill="True">
+        <Ellipse DockPanel.Dock="Left" Height="10" Width="10" Margin="0,0,10,0" VerticalAlignment="Center" Fill="{Binding ReadinessTone, Converter={StaticResource ToneBrush}}"/>
+        <TextBlock DockPanel.Dock="Right" Text="{Binding ApplicationUpdateStatus}" Style="{StaticResource Subtle}" Margin="12,0,0,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+        <StackPanel>
+          <TextBlock Text="{Binding Readiness}" FontWeight="SemiBold" FontSize="16"/>
+          <TextBlock Text="{Binding ChangeSummary}" Style="{StaticResource Subtle}" Margin="0,3,0,0"/>
+        </StackPanel>
+      </DockPanel>
+    </Border>
     <Border Style="{StaticResource WarningBanner}" Margin="0,12,0,0" Visibility="{Binding GameVersionNote, Converter={StaticResource NonEmpty}}">
       <TextBlock Text="{Binding GameVersionNote}" TextWrapping="Wrap"/>
     </Border>
     <DockPanel Margin="0,15,0,6">
-      <Button DockPanel.Dock="Right" Content="Check for Updates" Command="{Binding CheckCommand}" Margin="10,0,0,4"/>
+      <Button DockPanel.Dock="Right" Content="Check for Updates" Command="{Binding CheckCommand}" Margin="10,0,0,4" IsEnabled="{Binding SettingsActionsEnabled}"/>
       <TextBlock Style="{StaticResource Section}" Text="Mod readiness" VerticalAlignment="Center"/>
     </DockPanel>
     <Border Style="{StaticResource Card}" Margin="0,0,0,12" Padding="13,12"><UniformGrid Columns="4" Rows="1">
