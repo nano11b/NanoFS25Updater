@@ -82,6 +82,7 @@ public sealed partial class MainViewModel
         AutoSync = _settings.AutoSync;
         Notifications = _settings.Notifications;
         HolidayLights = _settings.HolidayLights;
+        LoadAutomationSettings();
         RefreshHolidayLights();
         CachePack = _settings.Download.CachePack;
         PreferIndividual = _settings.Server.PreferIndividual;
@@ -366,6 +367,7 @@ public sealed partial class MainViewModel
             MinimizeToTray = MinimizeToTray, AutoCheck = AutoCheck, AutoSync = AutoSync, Notifications = Notifications,
             HolidayLights = HolidayLights,
             BackupRetentionDays = Number(BackupRetentionDays, 0, 3650, "Backup retention days"),
+            SyncSchedule = ReadAutomationSettings(),
             Download = new(Number(Concurrency, 1, 6, "Parallel downloads"), Number(Bandwidth, 0, 1024 * 1024, "Bandwidth limit"), CachePack),
             Release = new(release, ReleaseChannel, AppUpdateAuto)
         };
@@ -557,7 +559,8 @@ public sealed partial class MainViewModel
         Theme, ReleaseSource, ReleaseChannel,
         StatsInterval, ManifestInterval, MapInterval, Concurrency, Bandwidth,
         Tray, MinimizeToTray, Startup, AutoCheck, AutoSync, Notifications, HolidayLights, CachePack, PreferIndividual, AppUpdateAuto,
-        BackupRetentionDays, SelectedServerProfileId, EnteredCode is { Length: > 0 } ? "code" : "");
+        BackupRetentionDays, SyncScheduleMode, SyncScheduleHour, SyncScheduleDays, MaintenanceStartHour, MaintenanceEndHour,
+        SelectedServerProfileId, EnteredCode is { Length: > 0 } ? "code" : "");
 
     private void RefreshSettingsView()
     {
