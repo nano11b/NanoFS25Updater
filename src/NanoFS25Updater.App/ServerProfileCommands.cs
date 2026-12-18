@@ -1,10 +1,12 @@
 using System;
 using System.Collections.ObjectModel;
+using System.ComponentModel;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
 using System.Threading.Tasks;
 using System.Windows;
+using System.Windows.Data;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Win32;
@@ -15,11 +17,37 @@ namespace NanoFS25Updater.App;
 
 public sealed record ProfileChoice(string Id, string Label, bool Favorite = false, string Group = "", bool IsDefault = false);
 
+/// <summary>Cached overview row for the Servers browser. Live fields apply only to the active profile.</summary>
+public sealed record ServerBrowserRow(
+    string Id,
+    string Name,
+    string Status,
+    string Map,
+    string Players,
+    string GameVersion,
+    string RequiredMods,
+    string Compatibility,
+    string PendingSize,
+    string LastCheck,
+    string LastSync,
+    bool Favorite,
+    string Group,
+    bool IsActive,
+    bool IsDefault,
+    bool IsStale);
+
 public sealed partial class MainViewModel
 {
     public ObservableCollection<ProfileChoice> ServerProfileChoices { get; } = [];
+    public ObservableCollection<ServerBrowserRow> ServerBrowserRows { get; } = [];
+    public ICollectionView FilteredServerBrowser { get; private set; } = CollectionViewSource.GetDefaultView(new ObservableCollection<ServerBrowserRow>());
     [ObservableProperty] private string selectedServerProfileId = "impulse101";
     [ObservableProperty] private string newServerProfileName = "";
+    [ObservableProperty] private string serverBrowserSearch = "";
+    [ObservableProperty] private string serverBrowserFilter = "All servers";
+    [ObservableProperty] private bool serverBrowserEmpty = true;
+    public string[] ServerBrowserFilters { get; } =
+        ["All servers", "Favorites", "Online", "Offline", "Unknown", "Active", "Recently used"];
 
     private void RefreshServerProfileChoices()
     {
@@ -45,10 +73,146 @@ public sealed partial class MainViewModel
         SelectedServerProfileId = _settings.ActiveProfileId;
         OnPropertyChanged(nameof(ServerProfileChoices));
         OnPropertyChanged(nameof(DefaultServerProfileId));
+        RefreshServerBrowser();
     }
 
     public string DefaultServerProfileId =>
         string.IsNullOrWhiteSpace(_settings.DefaultProfileId) ? _settings.ActiveProfileId : _settings.DefaultProfileId;
+
+    private void EnsureServerBrowserView()
+    {
+        if (FilteredServerBrowser.SourceCollection == ServerBrowserRows) return;
+        FilteredServerBrowser = CollectionViewSource.GetDefaultView(ServerBrowserRows);
+        FilteredServerBrowser.Filter = item => item is ServerBrowserRow row && MatchesServerBrowser(row);
+    }
+
+    private bool MatchesServerBrowser(ServerBrowserRow row)
+    {
+        if (!string.IsNullOrWhiteSpace(ServerBrowserSearch)
+            && row.Name.Contains(ServerBrowserSearch, StringComparison.OrdinalIgnoreCase) == false
+            && row.Group.Contains(ServerBrowserSearch, StringComparison.OrdinalIgnoreCase) == false
+            && row.Id.Contains(ServerBrowserSearch, StringComparison.OrdinalIgnoreCase) == false)
+            return false;
+        return ServerBrowserFilter switch
+        {
+            "Favorites" => row.Favorite,
+            "Online" => row.Status.Contains("Online", StringComparison.OrdinalIgnoreCase)
+                || row.Status.Contains("Connected", StringComparison.OrdinalIgnoreCase),
+            "Offline" => row.Status.Contains("Offline", StringComparison.OrdinalIgnoreCase)
+                || row.Status.Contains("Unavailable", StringComparison.OrdinalIgnoreCase),
+            "Unknown" => row.Status.Contains("Unknown", StringComparison.OrdinalIgnoreCase)
+                || row.Status.Contains("Unchecked", StringComparison.OrdinalIgnoreCase)
+                || row.Status.Contains("Not checked", StringComparison.OrdinalIgnoreCase),
+            "Active" => row.IsActive,
+            "Recently used" => row.LastCheck is not ("—" or "Never" or "Not checked"),
+            _ => true
+        };
+    }
+
+    private void RefreshServerBrowser()
+    {
+        EnsureServerBrowserView();
+        ServerBrowserRows.Clear();
+        var defaultId = DefaultServerProfileId;
+        foreach (var profile in (_settings.Profiles ?? [_settings.Server])
+                     .OrderByDescending(p => p.Favorite)
+                     .ThenBy(p => p.SortOrder)
+                     .ThenBy(p => p.DisplayName, StringComparer.OrdinalIgnoreCase))
+        {
+            bool active = profile.Id.Equals(_settings.ActiveProfileId, StringComparison.OrdinalIgnoreCase);
+            string status, map, players, gameVersion, required, compatibility, pending, lastCheck, lastSync;
+            bool stale;
+            if (active)
+            {
+                status = string.IsNullOrWhiteSpace(Connection) ? "Unchecked" : Connection;
+                map = MapName;
+                players = Players;
+                gameVersion = GameVersion;
+                required = Required;
+                compatibility = SyncStatus;
+                pending = PendingSize;
+                lastCheck = LastCheck;
+                lastSync = LastSync;
+                stale = ServerDataStale;
+            }
+            else
+            {
+                // Do not poll inactive profiles here — show metadata only.
+                status = "Unknown · not polled";
+                map = "—";
+                players = "—";
+                gameVersion = "—";
+                required = "—";
+                compatibility = "Switch to check";
+                pending = "—";
+                lastCheck = profile.LastAccessedAt is { } accessed
+                    ? accessed.ToLocalTime().ToString("g")
+                    : "Not checked";
+                lastSync = "—";
+                stale = true;
+            }
+
+            ServerBrowserRows.Add(new(
+                profile.Id,
+                profile.DisplayName,
+                status,
+                map,
+                players,
+                gameVersion,
+                required,
+                compatibility,
+                pending,
+                lastCheck,
+                lastSync,
+                profile.Favorite,
+                string.IsNullOrWhiteSpace(profile.Group) ? "Ungrouped" : profile.Group,
+                active,
+                profile.Id.Equals(defaultId, StringComparison.OrdinalIgnoreCase),
+                stale));
+        }
+        ServerBrowserEmpty = !FilteredServerBrowser.Cast<object>().Any();
+        FilteredServerBrowser.Refresh();
+        OnPropertyChanged(nameof(FilteredServerBrowser));
+        OnPropertyChanged(nameof(ServerBrowserEmpty));
+    }
+
+    partial void OnServerBrowserSearchChanged(string value)
+    {
+        EnsureServerBrowserView();
+        FilteredServerBrowser.Refresh();
+        ServerBrowserEmpty = !FilteredServerBrowser.Cast<object>().Any();
+    }
+
+    partial void OnServerBrowserFilterChanged(string value)
+    {
+        EnsureServerBrowserView();
+        FilteredServerBrowser.Refresh();
+        ServerBrowserEmpty = !FilteredServerBrowser.Cast<object>().Any();
+    }
+
+    [RelayCommand]
+    private void RefreshServerBrowserList() => RefreshServerBrowser();
+
+    [RelayCommand]
+    private async Task ActivateServerFromBrowserAsync(string? profileId)
+    {
+        if (string.IsNullOrWhiteSpace(profileId)) return;
+        SelectedServerProfileId = profileId;
+        if (!profileId.Equals(_settings.ActiveProfileId, StringComparison.OrdinalIgnoreCase))
+            await SwitchServerProfileAsync();
+        else
+            RefreshServerBrowser();
+        Navigate("Server");
+    }
+
+    [RelayCommand]
+    private async Task FavoriteServerFromBrowserAsync(string? profileId)
+    {
+        if (string.IsNullOrWhiteSpace(profileId)) return;
+        SelectedServerProfileId = profileId;
+        await ToggleFavoriteServerProfileAsync();
+        RefreshServerBrowser();
+    }
 
     [RelayCommand]
     private async Task SwitchServerProfileAsync()

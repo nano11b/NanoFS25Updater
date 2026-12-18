@@ -85,6 +85,57 @@
         <TextBlock Text="{Binding Name}" FontSize="13"/></DockPanel>
       </DataTemplate></ItemsControl.ItemTemplate></ItemsControl></StackPanel></Border>
 </StackPanel></ScrollViewer></DataTemplate>
+<DataTemplate x:Key="ServersPage"><DockPanel Margin="24,20,24,25">
+  <StackPanel DockPanel.Dock="Top">
+    <TextBlock Text="Configured server profiles. Live status is shown for the active profile; others stay Unknown until you switch (no background polling)." Style="{StaticResource PageDescription}" Margin="0,0,0,10"/>
+    <WrapPanel Margin="0,0,0,10">
+      <TextBox Width="220" Style="{StaticResource SearchField}" Text="{Binding ServerBrowserSearch, UpdateSourceTrigger=PropertyChanged}"
+               AutomationProperties.Name="Search servers" ToolTip="Search by name, group, or id" Margin="0,0,8,7"/>
+      <ComboBox Width="160" ItemsSource="{Binding ServerBrowserFilters}" SelectedItem="{Binding ServerBrowserFilter}"
+                AutomationProperties.Name="Filter servers" Margin="0,0,8,7"/>
+      <Button Content="Refresh list" Command="{Binding RefreshServerBrowserListCommand}" Margin="0,0,8,7"
+              Style="{StaticResource Secondary}" ToolTip="Rebuild the browser from saved profiles and active live status"/>
+      <Button Content="Add in Settings" Command="{Binding NavigateCommand}" CommandParameter="Settings" Margin="0,0,8,7"
+              Style="{StaticResource Secondary}" ToolTip="Open Server Profiles settings"/>
+    </WrapPanel>
+    <Border Style="{StaticResource EmptyState}" Margin="0,0,0,10" Visibility="{Binding ServerBrowserEmpty, Converter={StaticResource Visible}}">
+      <StackPanel>
+        <TextBlock Text="No servers match this filter" Style="{StaticResource EmptyStateTitle}"/>
+        <TextBlock Text="Clear the search or add a profile under Settings → Server Profiles." Style="{StaticResource Subtle}" Margin="0,4,0,0"/>
+      </StackPanel>
+    </Border>
+  </StackPanel>
+  <DataGrid ItemsSource="{Binding FilteredServerBrowser}" AutoGenerateColumns="False" IsReadOnly="True"
+            SelectionMode="Single" HeadersVisibility="Column" CanUserAddRows="False"
+            AutomationProperties.Name="Configured servers">
+    <DataGrid.Columns>
+      <DataGridTextColumn Header="Server" Binding="{Binding Name}" Width="2*" MinWidth="120"/>
+      <DataGridTextColumn Header="Status" Binding="{Binding Status}" Width="*" MinWidth="100"/>
+      <DataGridTextColumn Header="Map" Binding="{Binding Map}" Width="*" MinWidth="80"/>
+      <DataGridTextColumn Header="Players" Binding="{Binding Players}" Width="90"/>
+      <DataGridTextColumn Header="Version" Binding="{Binding GameVersion}" Width="90"/>
+      <DataGridTextColumn Header="Mods" Binding="{Binding RequiredMods}" Width="70"/>
+      <DataGridTextColumn Header="Compatibility" Binding="{Binding Compatibility}" Width="*" MinWidth="100"/>
+      <DataGridTextColumn Header="Pending" Binding="{Binding PendingSize}" Width="90"/>
+      <DataGridTextColumn Header="Last check" Binding="{Binding LastCheck}" Width="120"/>
+      <DataGridTextColumn Header="Group" Binding="{Binding Group}" Width="90"/>
+      <DataGridTemplateColumn Header="Actions" Width="150">
+        <DataGridTemplateColumn.CellTemplate>
+          <DataTemplate>
+            <StackPanel Orientation="Horizontal">
+              <Button Content="Open" Margin="0,0,6,0" MinHeight="26" Padding="8,2"
+                      Command="{Binding DataContext.ActivateServerFromBrowserCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"
+                      CommandParameter="{Binding Id}" ToolTip="Switch to this profile and open live Server details"/>
+              <Button Content="★" MinHeight="26" Padding="8,2"
+                      Command="{Binding DataContext.FavoriteServerFromBrowserCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"
+                      CommandParameter="{Binding Id}" ToolTip="Toggle favorite"/>
+            </StackPanel>
+          </DataTemplate>
+        </DataGridTemplateColumn.CellTemplate>
+      </DataGridTemplateColumn>
+    </DataGrid.Columns>
+  </DataGrid>
+</DockPanel></DataTemplate>
 <DataTemplate x:Key="ServerPage"><ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"><StackPanel Margin="24,20,24,25">
   <TextBlock Text="Live feed details, versions, and download capability for the dedicated server." Style="{StaticResource PageDescription}" Margin="0,0,0,12"/>
   <Border Style="{StaticResource WarningBanner}" Margin="0,0,0,12" Visibility="{Binding GameVersionNote, Converter={StaticResource NonEmpty}}">

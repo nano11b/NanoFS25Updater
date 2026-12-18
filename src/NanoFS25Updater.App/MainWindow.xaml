@@ -128,6 +128,7 @@
                 <ContentControl.Style><Style TargetType="ContentControl">
                     <Setter Property="ContentTemplate" Value="{StaticResource DashboardPage}"/>
                     <Style.Triggers>
+                        <DataTrigger Binding="{Binding Page}" Value="Servers"><Setter Property="ContentTemplate" Value="{StaticResource ServersPage}"/></DataTrigger>
                         <DataTrigger Binding="{Binding Page}" Value="Server"><Setter Property="ContentTemplate" Value="{StaticResource ServerPage}"/></DataTrigger>
                         <DataTrigger Binding="{Binding Page}" Value="Mod Manager"><Setter Property="ContentTemplate" Value="{StaticResource ModsPage}"/></DataTrigger>
                         <DataTrigger Binding="{Binding Page}" Value="Downloads"><Setter Property="ContentTemplate" Value="{StaticResource DownloadsPage}"/></DataTrigger>

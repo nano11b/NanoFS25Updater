@@ -76,6 +76,7 @@ public sealed partial class MainViewModel : ObservableObject
         FilteredActivity = CollectionViewSource.GetDefaultView(Activity);
         FilteredActivity.Filter = item => item is ActivityLog.Event row
             && ActivityStatuses.Matches(row.Category, row.Message, ActivityFilter, ActivitySearch);
+        EnsureServerBrowserView();
         _timer.Tick += async (_, _) => await PollAsync();
     }
 
@@ -89,9 +90,10 @@ public sealed partial class MainViewModel : ObservableObject
     public string? EnteredCode { private get; set; }
     public IReadOnlyList<Navigation> NavigationItems { get; } =
     [
-        new("Dashboard", "\uE80F"), new("Server", "\uE968"), new("Mod Manager", "\uE8A9"),
-        new("Downloads", "\uE896"), new("Backups", "\uE8B7"), new("Activity", "\uE823"),
-        new("Settings", "\uE713"), new("Help and Support", "\uE897"), new("About", "\uE946")
+        new("Dashboard", "\uE80F"), new("Servers", "\uE8F1"), new("Server", "\uE968"),
+        new("Mod Manager", "\uE8A9"), new("Downloads", "\uE896"), new("Backups", "\uE8B7"),
+        new("Activity", "\uE823"), new("Settings", "\uE713"), new("Help and Support", "\uE897"),
+        new("About", "\uE946")
     ];
     public string[] Filters { get; } =
     [
@@ -274,6 +276,7 @@ public sealed partial class MainViewModel : ObservableObject
         Page = next;
         if (next == "Setup") { WizardStep = 0; SetWizard(); }
         if (next == "Activity") RefreshActivity();
+        if (next == "Servers") RefreshServerBrowser();
         if (next == "Backups" && !Busy) _ = LoadBackupsAsync();
     }
 
@@ -500,6 +503,7 @@ public sealed partial class MainViewModel : ObservableObject
                 || GameInstallStatus.Contains("inaccessible", StringComparison.OrdinalIgnoreCase)
                 ? StatusTone.Error : StatusTone.Warning;
         ApplicationUpdateTone = AppStatuses.ApplicationUpdateTone(ApplicationUpdateStatus);
+        if (Page == "Servers") RefreshServerBrowser();
     }
 
     private async Task RunAsync(Func<CancellationToken, Task> action, bool serverWork = false)
