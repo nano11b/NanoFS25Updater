@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.4.0
+
+- **Advanced Server Management & Intelligence:** multi-server favorites/groups/reorder/default, Servers browser with cached status, switch sync preview (no automatic `gameSettings.xml` edits), Mod Library, shared SHA-256 content-addressed cache, named mod collections, Storage page, server history (24h/7d/30d) with honest uptime labels, fingerprint change list, and Dashboard readiness checklist.
+- **Automation & usability:** sync schedule modes (`off` / `interval` / `daily` / `weekly`) with optional maintenance windows, in-app notification center, desktop sync dry-run preview, and grouped sidebar navigation (Overview / Mods / Management / App).
+- Preserved 1.3.1 startup guards (no `BitmapCache` on the holiday overlay; startup milestones; ContentRendered shell check).
+
 ## 1.3.1
 
 - Fixed a critical startup black-screen regression where holiday lighting used `BitmapCache` on a full-window overlay, which could leave the WPF client area unrendered (native title bar still visible). See `docs/STARTUP_REGRESSION_REPORT.md`.

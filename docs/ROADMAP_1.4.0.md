@@ -2,9 +2,9 @@
 
 **Release name:** Advanced Server Management & Intelligence Update  
 **Branch:** `feature/v1.4.0-server-intelligence`  
-**Tracker:** NU-19  
+**Trackers:** NU-19 (merged #15), NU-20 (merged #16), NU-21 (QA + release prep)  
 **Baseline:** `main` @ 1.3.1 (`516184e` — black-screen hotfix shipped)  
-**Constraint:** Preserve 1.3.x UI/branding; no full rewrite; **no release/update-server publish** until phases complete and Sam authorizes.
+**Constraint:** Preserve 1.3.x UI/branding; no full rewrite; **no release/update-server publish** until Sam authorizes.
 
 ---
 
@@ -168,8 +168,8 @@ Legend: **Have** = usable today · **Partial** = foundation only · **Missing** 
 - [x] Phase 3 mod library / cache / storage — Mod Library, shared CAS, collections/compat, Storage page (cleanup preview only; hard links deferred)
 - [x] Phase 4 monitoring / changes / readiness — JSONL history + 24h/7d/30d text summaries + changes UI + dashboard checklist (no fake chart library; honesty labels)
 - [x] Phase 5 automation / notifications / UI — schedule gates, notification center, dry-run, nav groups, cache-reuse notes
-- [ ] Phase 6 QA + Windows visual
-- [ ] Phase 7 docs + packages (no auto-publish)
+- [x] Phase 6 QA + Windows visual — automated tests + security pass; Windows GUI matrix documented as gap in `TEST_REPORT_1.4.0.md`
+- [x] Phase 7 docs + packages — version 1.4.0 + changelog/guides/reports + portable win-x64 ZIP validated locally; Inno installer needs Windows; **no GitHub/update-server publish**
 
 ---
 
@@ -188,4 +188,4 @@ Legend: **Have** = usable today · **Partial** = foundation only · **Missing** 
 
 ## Next action
 
-Finish **Phase 5** download polish if needed, then **Phase 6** QA (security/perf/tests + Windows visual gap notes) and **Phase 7** release prep — no publish until authorized. Tracker: NU-20.
+**Stop for release gate:** Windows visual verification + Sam’s explicit publish authorization. Tracker: NU-21.
