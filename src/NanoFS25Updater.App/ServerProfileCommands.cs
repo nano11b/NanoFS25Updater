@@ -197,12 +197,38 @@ public sealed partial class MainViewModel
     private async Task ActivateServerFromBrowserAsync(string? profileId)
     {
         if (string.IsNullOrWhiteSpace(profileId)) return;
+        if (Busy)
+        {
+            Message = "Wait for the current operation before switching servers.";
+            return;
+        }
+
         SelectedServerProfileId = profileId;
+        var name = (_settings.Profiles ?? [_settings.Server])
+            .FirstOrDefault(p => p.Id.Equals(profileId, StringComparison.OrdinalIgnoreCase))?.DisplayName
+            ?? profileId;
         if (!profileId.Equals(_settings.ActiveProfileId, StringComparison.OrdinalIgnoreCase))
+        {
             await SwitchServerProfileAsync();
+            if (!profileId.Equals(_settings.ActiveProfileId, StringComparison.OrdinalIgnoreCase))
+                return; // switch cancelled (e.g. unsaved settings)
+        }
         else
             RefreshServerBrowser();
-        Navigate("Server");
+
+        Navigate("Dashboard");
+        Message = $"Preparing switch preview for {name}…";
+        if (HasFeedAccess())
+            await CheckInternalAsync(false);
+        bool configurationReady = _game is not null && _profile is { Error: null, ModsDirectory: not null };
+        var summary = SwitchPreview.Summarize(name, _plan, configurationReady, _offline);
+        Message = summary;
+        ShowBanner(
+            $"Server switch · {name}",
+            summary,
+            _plan?.Ready == true && !_offline ? "Info" : "Warning");
+        _log.Write("settings", $"Switch preview for {profileId}: {summary}");
+        RefreshServerBrowser();
     }
 
     [RelayCommand]
