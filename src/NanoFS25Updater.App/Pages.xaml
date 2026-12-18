@@ -13,7 +13,7 @@
         <TextBlock Text="{Binding MapName}" Foreground="#E0EADB" FontSize="15" Margin="0,0,0,13"/>
         <WrapPanel>
           <Button Content="Synchronize Server Mods" Command="{Binding SyncCommand}" Margin="0,0,8,7" Style="{StaticResource HeroAction}"/>
-          <Button Content="Launch Farming Simulator 25" Command="{Binding LaunchCommand}" Margin="0,0,8,7" Style="{StaticResource Secondary}"/>
+          <Button Content="Join Server" Command="{Binding LaunchCommand}" Margin="0,0,8,7" Style="{StaticResource Secondary}" ToolTip="Launch FS25 and copy the live server name for Multiplayer → Join Game"/>
         </WrapPanel>
     </StackPanel>
 </Border>

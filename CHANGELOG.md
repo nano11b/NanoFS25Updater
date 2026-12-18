@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Started the 1.3.0 overhaul: settings schema migration with a profiles list, typed readiness/status tones, safer complete-pack fallback confirmation, persistent HTTP 5xx offline-cache handling, scoped feed-code env vars, Join Server launch helper (copies the live server name), and a GIANTS-hash golden test. See `docs/OVERHAUL_1.3.0.md`.
+
 ## 1.2.3
 
 - Added an Advanced Settings option for holiday lighting that frames the updater window with animated Christmas lights during December.

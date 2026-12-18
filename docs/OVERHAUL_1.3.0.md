@@ -1,0 +1,197 @@
+# NanoFS25Updater 1.3.0 overhaul roadmap
+
+**Branch:** `cursor/v1.3.0-overhaul-81f1` (Cloud Agent naming; equivalent intent to `feature/v1.3.0-overhaul`)  
+**Baseline commit:** `f265ec1` (1.2.3 on `main`)  
+**Baseline date:** 2026-12-18 14:41 America/New_York  
+
+## Baseline build and tests
+
+| Check | Result |
+| --- | --- |
+| `dotnet build NanoFS25Updater.slnx -c Release` | Succeeded, 0 warnings, 0 errors (~9.7s) |
+| Unit tests | **74 passed**, 0 failed |
+| Integration tests | **19 passed**, 0 failed |
+| Approximate App+Core+Infra+tests source | ~7,010 lines of `.cs`/`.xaml` under `src/` and `tests/` |
+
+Largest concentration of complexity today:
+
+| Area | Primary files | Lines (approx.) |
+| --- | --- | --- |
+| Shell / pages / styles | `Pages.xaml`, `Styles.xaml`, `MainWindow.xaml` | ~1,030 |
+| Single WPF view-model | `MainViewModel.cs` + `Configuration.cs` + `Operations.cs` | ~1,746 |
+| Sync engine | `Synchronization.cs`, `Transfers.cs`, `Inventory.cs` | ~795 |
+| Game / state / updates | `GameDiscovery.cs`, `AppState.cs`, `ApplicationUpdates.cs` | ~660 |
+
+## What already works (preserve)
+
+- Modular Core / ServerProviders / Infrastructure / App / CLI split
+- Crash-safe install pipeline (stage → hash → backup → journal → move → verify)
+- GIANTS archive hash: `MD5(ZIP bytes ‖ UTF-8 filename stem)` — must not change
+- SHA-256 for local integrity, staging, backups, and app updates
+- Impulse101 community HTTPS feed gating (exact default profile identity)
+- Embedded `ReleaseTrust` public key + `https://updates.seven-labs.com` defaults
+- DPAPI feed-code storage; sanitized diagnostics
+- CollectionViewSource field roots that fixed the 1.2.1/1.2.2 startup NRE
+- Process-wide unhandled exception reporting
+- December-only holiday lights overlay
+- Style declaration order that fixed the 1.1.1 Settings crash
+- CLI sharing the same synchronizer
+
+## Audit summary — critical findings
+
+### Stability and correctness (priority 0–1)
+
+1. **Individual download failure → full pack fallback** (`Synchronization.cs`). One failed ZIP can trigger a multi-gigabyte pack download without a typed per-item error or user confirmation.
+2. **Persistent HTTP 5xx never hits offline cache.** `ServerHttp.ReadAsync` converts lasting 5xx to `UpdaterException`; the UI offline fallback only catches `IOException`.
+3. **Pause is cancel-and-restart.** Partial `.part` progress is only useful when the origin honours Range + strong ETag; Impulse historically did not.
+4. **Lock vs state keying mismatch.** Mods-folder lock is shared, but journals/receipts are per profile+origin. Two profiles on one mods folder cannot recover each other’s crashes; “Archive unrelated” can harm the other profile’s mods.
+5. **Single-server settings model.** `AppSettings.Server` has no schema version and no profile list — blocks multi-profile without a migration story.
+6. **`NANOFS25_FEED_CODE` applies to every profile.** Multi-profile would leak the env-provisioned code to arbitrary origins unless scoped.
+7. **`ProfileEditor` keeps a single `.nano-backup`.** A second mods-directory switch destroys the user’s original override backup.
+
+### Performance
+
+8. Roughly **ten read/hash passes per installed mod** (inspect, stage, old file, backup, post-move, final rescan).
+9. Serial inventory scan with no progress; CRC is a managed byte loop.
+10. Bandwidth limit is split statically per concurrent slot; speed is a cumulative average (poor ETA).
+11. Activity log does synchronous directory sort on every write from download workers.
+12. Holiday lights rebuild all bulbs on every resize.
+
+### UI / UX
+
+13. One 1.7k-line view-model; pages are string-keyed `DataTemplate`s with heavy duplication.
+14. Header status colours are fixed per slot, not per state (e.g. sync failure can look “success green”).
+15. Empty states fire before first check (“No mods match this filter”).
+16. Busy operations leave buttons enabled; clicks silently no-op.
+17. Downloads page lacks per-row progress, pending/failed queues, and empty states.
+18. Settings “categories” are visibility toggles on one long page — not the 1.3.0 category model.
+19. No multi-profile UI; the word “Profile” means FS25 user-data folder today.
+20. **Direct “Join Server” launch is not supported by FS25** (no documented client connect-by-IP/name args). Closest UX: rename action, copy live server name to clipboard, guide Multiplayer → Join Game.
+
+### Testing gaps
+
+21. No App/XAML project reference from tests — style/order and CollectionViewSource are text-guarded only.
+22. Missing golden GIANTS-hash vector, settings schema migration fixtures, multi-profile isolation tests, pack-fallback policy tests, update-channel UX tests.
+
+## Non-goals and hard constraints
+
+- Do not weaken TLS validation, redirect policy, or release signature checks
+- Do not embed private signing keys or deploy the production update Worker without explicit approval
+- Do not silently delete personal mods or overwrite without backup + confirmation
+- Do not fabricate server stats or placeholder UI that looks live when data is stale
+- Do not modify game binaries or bypass platform DLC entitlement
+- Preserve 1.2.x settings and Impulse101 defaults through migration
+- Keep holiday lights December-gated and non-blocking
+
+## Target product shape (1.3.0)
+
+| Area | Outcome |
+| --- | --- |
+| Visual | Cohesive dark-first agriculture-inspired theme; refined light/system; consistent tokens, spacing, density |
+| Dashboard | Single readiness state machine + checklist; clear primary action; never present stale feed as live |
+| Mod Manager | Virtualized grid, attention filter, multi-select actions, detail panel, reverify/redownload/restore |
+| Downloads | Queued / active / failed / history; speed + ETA; safer pack fallback confirmation |
+| Profiles | Multiple server profiles with import/export (no secrets), explicit mods-dir switches |
+| Server page | Latency, stale markers, optional aggregate history without player PII |
+| Launch | Better detection messaging; “Join Server” = launch + clipboard server name (no fake direct-connect) |
+| Settings | Category IA matching section 14 of the overhaul brief |
+| Updates | Richer notes/progress UX on the existing Seven Labs contract |
+| Quality | Expanded tests; measured startup/scan/sync notes; full docs + release prep |
+
+## Phased implementation plan
+
+### Phase 1 — Audit and roadmap (this document)
+
+- [x] Repository inspection and architecture review
+- [x] Baseline build/test capture
+- [x] Roadmap published as `docs/OVERHAUL_1.3.0.md`
+
+### Phase 2 — Stability and architecture foundations
+
+Priority order:
+
+1. [x] **Settings schema version + migration harness** (`SchemaVersion`, normalize/migrate from 1.2.x)
+2. [x] **Typed readiness model** (`ReadinessState` / `StatusTone` + tone-coloured shell badges)
+3. [x] **Sync failure policy** — per-item failure recording; desktop confirms before pack fallback (`PackFallbackMode.Confirm`)
+4. [x] **Offline fallback for persistent 5xx** (final transient failure throws `IOException`)
+5. [x] **Feed-code scoping** — global `NANOFS25_FEED_CODE` only for Impulse101; others use `NANOFS25_FEED_CODE_<id>`
+6. [x] **Profile store sketch** — `Profiles[]` + `ActiveProfileId` with Impulse101 as default; legacy single-`Server` migration
+7. [x] **Golden regression tests** — GIANTS hash vector, readiness tones, schema migration (CollectionViewSource/style/ReleaseTrust guards retained)
+8. [ ] Begin splitting view-model concerns behind stable public commands (incremental, keep CLI untouched)
+
+Exit criteria: all existing tests green; new foundation tests green; no behaviour regressions for Impulse101 single-profile users. **Met for items 1–7** (79 unit + 19 integration passing after Phase 2).
+
+### Phase 3 — Download and synchronization engine
+
+1. Transfer job state machine + persisted queue metadata
+2. Resume key = URL + server hash + expected size (not whole-manifest fingerprint)
+3. Range capability probe; “drain” pause when ranges unsupported
+4. Separate download / verify / install limiters; global token-bucket bandwidth
+5. EWMA speed + aggregate ETA; HEAD/range size discovery when feed omits size
+6. Reduce redundant hashing (reuse candidate SHA-256; seed hash cache)
+7. Inventory scan progress + faster CRC
+8. Activity log async/batch writes
+
+Exit criteria: integration tests cover retry, cancel, interrupted install recovery, pack-fallback gate; no integrity shortcut.
+
+### Phase 4 — UI redesign foundation
+
+1. Token system redesign (agriculture dark + light + system) with named semantic colours for success/warning/error/info
+2. Shell: sidebar, header badges (state-coloured), footer, loading/empty primitives
+3. Control templates: buttons, inputs, DataGrid, scrollbars, tooltips, dialogs
+4. Responsive sidebar + wrap behaviour; DPI-safe text (no clipped primary actions)
+5. Preserve holiday lights (hit-test none, December gate, cheaper rebuild)
+
+Exit criteria: visual language applied across all pages without functional regressions; style-order tests updated carefully.
+
+### Phase 5 — Dashboard, Mod Manager, Server, Profiles
+
+1. Dashboard readiness checklist + primary CTA routing
+2. Mod Manager: search/sort/filter, attention-only view, multi-select, details, context actions
+3. Downloads page redesign (queues + progress + history)
+4. Server monitoring page with latency/stale markers
+5. Multi-profile management UI + import/export
+6. Launch → **Join Server** label + clipboard helper
+
+### Phase 6 — Settings, notifications, backups, diagnostics
+
+1. Settings IA (General, Appearance, FS25, Server Profiles, Downloads, Sync, Backups, Notifications, App Updates, Advanced, Diagnostics)
+2. Notification preferences + dedupe
+3. Backup retention UI (opt-in), integrity display, multi-restore
+4. Diagnostics panel + sanitized export improvements
+5. Tray/single-instance activation when already running
+
+### Phase 7 — Security and performance pass
+
+1. Dependency audit; path/ZIP/XML review
+2. Measurable notes: cold start, 100+ mod scan, sync of N small files
+3. Confirm update Worker contract unchanged unless explicitly authorized
+4. Document HTTP feed trust limits clearly in-product
+
+### Phase 8 — Testing
+
+Expand unit + integration coverage for: settings migration, multi-profile isolation, pack policy, 5xx offline cache, update verify, readiness mapping, inventory force-verify, game-running guard, backup restore matrix. Add Windows desktop checklist (manual) for DPI/themes/window sizes.
+
+### Phase 9 — Documentation and release prep
+
+Update README, USER_GUIDE, TROUBLESHOOTING, ARCHITECTURE, SERVER_CONFIGURATION, SECURITY, SYNCHRONIZATION, RELEASE_PROCESS, CHANGELOG. Produce `docs/DEVELOPMENT_REPORT_1.3.0.md`. Bump `Directory.Build.props` to **1.3.0**. Build installer/portable/SHA256SUMS; **do not publish** GitHub release or push update-server KV without approval.
+
+## Suggested PR / commit cadence
+
+Prefer stacked, reviewable commits on `cursor/v1.3.0-overhaul-81f1`:
+
+1. Roadmap + baseline notes
+2. Schema/readiness/sync-policy foundations
+3. Engine scheduler/resume
+4. Theme + shell
+5. Feature pages (dashboard/mods/downloads/profiles)
+6. Settings/notifications/backups
+7. Tests + docs + version bump
+
+Open or update one long-lived PR; keep CI green after each major phase.
+
+## Immediate next actions
+
+1. Implement Phase 2 foundations in code with regression tests
+2. Keep Impulse101 defaults and update-server trust path untouched
+3. Treat “Join Server” as launch + clipboard (document FS25 limitation in USER_GUIDE)

@@ -101,11 +101,18 @@ public sealed partial class MainViewModel : ObservableObject
     [ObservableProperty] private bool busy;
     [ObservableProperty] private string message = "Checking your FS25 installation…";
     [ObservableProperty] private string readiness = "Configuration required";
+    [ObservableProperty] private ReadinessState readinessState = ReadinessState.ConfigurationRequired;
     [ObservableProperty] private string serverStatus = "Server not checked";
     [ObservableProperty] private string syncStatus = "Configuration required";
     [ObservableProperty] private string downloadStatus = "No active downloads";
     [ObservableProperty] private string gameInstallStatus = "Detecting";
     [ObservableProperty] private string applicationUpdateStatus = "Application update not checked";
+    [ObservableProperty] private StatusTone readinessTone = StatusTone.Warning;
+    [ObservableProperty] private StatusTone serverTone = StatusTone.Neutral;
+    [ObservableProperty] private StatusTone syncTone = StatusTone.Warning;
+    [ObservableProperty] private StatusTone downloadTone = StatusTone.Neutral;
+    [ObservableProperty] private StatusTone gameInstallTone = StatusTone.Neutral;
+    [ObservableProperty] private StatusTone applicationUpdateTone = StatusTone.Neutral;
     [ObservableProperty] private string connection = "Unchecked";
     [ObservableProperty] private string serverName = "Impulse101 - NYC";
     [ObservableProperty] private string mapName = "Waiting for server";
@@ -402,6 +409,8 @@ public sealed partial class MainViewModel : ObservableObject
             && _snapshot?.Fingerprint == _plan.Server.Fingerprint;
         bool planReady = _plan?.Ready == true && Connection == "Feed responding";
         bool needsDownload = _plan?.Mods.Any(m => m.NeedsDownload) == true;
+        bool dlcRequired = _plan?.Mods.Any(m => m.Status == ModStatus.PlatformDlc) == true;
+        bool gameRunning = GameDiscovery.IsRunning();
 
         ServerStatus = AppStatuses.Server(Connection, _offline);
         SyncStatus = AppStatuses.Sync(_syncing && Busy, _syncFailed, configurationReady, manifestCurrent, planReady, needsDownload, _offline);
@@ -409,17 +418,27 @@ public sealed partial class MainViewModel : ObservableObject
         GameInstallStatus = AppStatuses.GameInstall(_game is not null, _profile is { Error: null, ModsDirectory: not null }, _profile?.Error);
         ApplicationUpdateStatus = AppStatuses.ApplicationUpdate(AppUpdateStatus);
 
-        // Compatibility summary for existing callers and the primary header chip.
-        Readiness = GameDiscovery.IsRunning() ? "Game running"
-            : _syncing && Busy ? SyncStatus
-            : !configurationReady ? "Configuration required"
-            : Connection == "Check failed" ? "Server unreachable"
-            : _syncFailed ? SyncStatus
-            : !manifestCurrent ? SyncStatus
-            : _offline ? SyncStatus
-            : planReady ? SyncStatus
-            : needsDownload ? "Updates required"
-            : SyncStatus;
+        ReadinessState = ReadinessLogic.Evaluate(
+            gameRunning,
+            _syncing && Busy,
+            configurationReady,
+            _syncFailed,
+            Connection == "Check failed",
+            _offline,
+            manifestCurrent,
+            planReady,
+            needsDownload,
+            dlcRequired);
+        Readiness = ReadinessLogic.Label(ReadinessState);
+        ReadinessTone = ReadinessLogic.Tone(ReadinessState);
+        ServerTone = ReadinessLogic.ServerTone(ServerStatus);
+        SyncTone = ReadinessLogic.SyncTone(SyncStatus);
+        DownloadTone = _syncing && Busy ? StatusTone.Busy : StatusTone.Neutral;
+        GameInstallTone = GameInstallStatus == "Game ready" ? StatusTone.Success
+            : GameInstallStatus.Contains("unavailable", StringComparison.OrdinalIgnoreCase)
+                || GameInstallStatus.Contains("inaccessible", StringComparison.OrdinalIgnoreCase)
+                ? StatusTone.Error : StatusTone.Warning;
+        ApplicationUpdateTone = AppStatuses.ApplicationUpdateTone(ApplicationUpdateStatus);
     }
 
     private async Task RunAsync(Func<CancellationToken, Task> action, bool serverWork = false)

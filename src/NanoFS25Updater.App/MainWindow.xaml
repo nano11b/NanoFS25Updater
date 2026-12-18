@@ -5,7 +5,10 @@
         Title="Nano's Easy Updater for FS25 Servers" Width="1230" Height="835" MinWidth="540" MinHeight="375" UseLayoutRounding="True"
         WindowStartupLocation="CenterScreen" Icon="/Assets/updater.ico" FontFamily="Segoe UI" FontSize="14"
         Background="{DynamicResource Canvas}" Foreground="{DynamicResource Ink}">
-    <Window.Resources><local:EqualConverter x:Key="Equal"/></Window.Resources>
+    <Window.Resources>
+        <local:EqualConverter x:Key="Equal"/>
+        <local:StatusToneBrushConverter x:Key="ToneBrush"/>
+    </Window.Resources>
     <Grid>
         <Grid>
             <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
@@ -63,8 +66,8 @@
                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,0,0">
                         <Border Style="{StaticResource StatusBadge}" ToolTip="Overall readiness" AutomationProperties.Name="Overall readiness">
                             <StackPanel Orientation="Horizontal">
-                                <Ellipse Fill="{DynamicResource Accent}" Height="7" Width="7" Margin="0,0,7,0"/>
-                                <TextBlock Text="{Binding Readiness}" Style="{StaticResource StatusBadgeText}" Foreground="{DynamicResource Accent}" AutomationProperties.LiveSetting="Polite"/>
+                                <Ellipse Height="7" Width="7" Margin="0,0,7,0" Fill="{Binding ReadinessTone, Converter={StaticResource ToneBrush}}"/>
+                                <TextBlock Text="{Binding Readiness}" Style="{StaticResource StatusBadgeText}" Foreground="{Binding ReadinessTone, Converter={StaticResource ToneBrush}}" AutomationProperties.LiveSetting="Polite"/>
                             </StackPanel>
                         </Border>
                     </StackPanel>
@@ -72,19 +75,19 @@
                         <TextBlock Text="{Binding Page}" Style="{StaticResource PageTitle}" VerticalAlignment="Center"/>
                         <WrapPanel Margin="0,8,0,0">
                             <Border Style="{StaticResource StatusBadge}" ToolTip="Server connectivity">
-                                <TextBlock Text="{Binding ServerStatus}" Style="{StaticResource StatusBadgeText}" Foreground="{DynamicResource InfoBrush}" AutomationProperties.Name="Server status"/>
+                                <TextBlock Text="{Binding ServerStatus}" Style="{StaticResource StatusBadgeText}" Foreground="{Binding ServerTone, Converter={StaticResource ToneBrush}}" AutomationProperties.Name="Server status"/>
                             </Border>
                             <Border Style="{StaticResource StatusBadge}" ToolTip="Mod synchronization readiness">
-                                <TextBlock Text="{Binding SyncStatus}" Style="{StaticResource StatusBadgeText}" Foreground="{DynamicResource SuccessBrush}" AutomationProperties.Name="Synchronization status"/>
+                                <TextBlock Text="{Binding SyncStatus}" Style="{StaticResource StatusBadgeText}" Foreground="{Binding SyncTone, Converter={StaticResource ToneBrush}}" AutomationProperties.Name="Synchronization status"/>
                             </Border>
                             <Border Style="{StaticResource StatusBadge}" ToolTip="Download activity">
-                                <TextBlock Text="{Binding DownloadStatus}" Style="{StaticResource StatusBadgeText}" Foreground="{DynamicResource WarningBrush}" AutomationProperties.Name="Download status"/>
+                                <TextBlock Text="{Binding DownloadStatus}" Style="{StaticResource StatusBadgeText}" Foreground="{Binding DownloadTone, Converter={StaticResource ToneBrush}}" AutomationProperties.Name="Download status"/>
                             </Border>
                             <Border Style="{StaticResource StatusBadge}" ToolTip="Game installation and mods folder">
-                                <TextBlock Text="{Binding GameInstallStatus}" Style="{StaticResource StatusBadgeText}" Foreground="{DynamicResource Muted}" AutomationProperties.Name="Game installation status"/>
+                                <TextBlock Text="{Binding GameInstallStatus}" Style="{StaticResource StatusBadgeText}" Foreground="{Binding GameInstallTone, Converter={StaticResource ToneBrush}}" AutomationProperties.Name="Game installation status"/>
                             </Border>
                             <Border Style="{StaticResource StatusBadge}" ToolTip="Application updates">
-                                <TextBlock Text="{Binding ApplicationUpdateStatus}" Style="{StaticResource StatusBadgeText}" Foreground="{DynamicResource Gold}" AutomationProperties.Name="Application update status"/>
+                                <TextBlock Text="{Binding ApplicationUpdateStatus}" Style="{StaticResource StatusBadgeText}" Foreground="{Binding ApplicationUpdateTone, Converter={StaticResource ToneBrush}}" AutomationProperties.Name="Application update status"/>
                             </Border>
                         </WrapPanel>
                     </StackPanel>

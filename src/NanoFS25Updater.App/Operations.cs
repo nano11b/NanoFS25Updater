@@ -2,6 +2,7 @@ using System;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text;
 using System.Threading;
@@ -36,7 +37,18 @@ public sealed partial class MainViewModel
                 }
                 var sync = CreateSync();
                 var progress = new Progress<TransferProgress>(UpdateTransfer);
-                var result = await Task.Run(() => sync.SyncAsync(_settings.Download, progress, token), token);
+                var result = await Task.Run(() => sync.SyncAsync(
+                    _settings.Download,
+                    progress,
+                    token,
+                    packFallback: PackFallbackMode.Confirm,
+                    confirmPackFallback: async (count, bytes, _) =>
+                    {
+                        var size = bytes is null ? "an unknown size" : ByteFormatter.Format(bytes);
+                        return await Application.Current.Dispatcher.InvokeAsync(() => Confirm(
+                            $"{count} archive(s) could not be downloaded individually. Download the complete server pack ({size}) as a fallback?",
+                            "Complete pack fallback"));
+                    }), token);
                 SetSnapshot(result.Plan.Server, true);
                 await SaveManifestAsync(result.Plan.Server, token);
                 SetPlan(result.Plan);
@@ -44,6 +56,7 @@ public sealed partial class MainViewModel
                 LastSync = last == default ? "Never" : last.LocalDateTime.ToString("g");
                 TransferSummary = result.ServerChanged ? "Server changed. Review the new requirements."
                     : result.Installed == 0 ? "No files needed replacement" : $"{result.Installed} archives installed or updated";
+                if (result.UsedPackFallback) TransferSummary += " · complete pack used";
                 Message = result.ServerChanged ? "Server mods changed during synchronization. Run another pass."
                     : result.Plan.Ready ? "Synchronization complete. Ready to play."
                     : "Synchronization finished. Review remaining verification or platform DLC.";
@@ -241,13 +254,15 @@ public sealed partial class MainViewModel
         if (_game is null) { Navigate("Settings"); Message = "Select your Farming Simulator 25 installation first."; return; }
         if ((_plan?.Ready != true || _plan.Server.Fingerprint != _snapshot?.Fingerprint || Connection != "Feed responding"
             || DateTimeOffset.UtcNow - _plan.Server.CheckedAt > TimeSpan.FromMinutes(15))
-            && !Confirm("Readiness is incomplete. Launch Farming Simulator 25 anyway?", "Launch Farming Simulator 25")) return;
+            && !Confirm("Readiness is incomplete. Launch Farming Simulator 25 and join anyway?", "Join Server")) return;
         await RunAsync(_ =>
         {
             if (_profile is { Error: null, ModsDirectory: not null })
                 CreateSync().WithModsLock(() => GameDiscovery.Launch(_game, _profile));
             else GameDiscovery.Launch(_game, _profile);
-            Message = $"In Multiplayer → Join Game, search for {ServerName}.";
+            try { Clipboard.SetText(ServerName); }
+            catch (Exception ex) when (ex is ExternalException or InvalidOperationException) { }
+            Message = $"Game launched. Server name copied — in Multiplayer → Join Game, paste or search for {ServerName}.";
             return Task.CompletedTask;
         });
     }

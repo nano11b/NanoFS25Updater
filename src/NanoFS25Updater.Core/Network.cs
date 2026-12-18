@@ -55,7 +55,8 @@ public sealed class ServerHttp(HttpClient client)
             try { return await ReadOnceAsync(uri, limit, token); }
             catch (TransientHttpException ex) when (attempt >= 2)
             {
-                throw new UpdaterException(ex.Message);
+                // Preserve IOException so callers (desktop offline cache) can show the last good manifest.
+                throw new IOException(ex.Message, ex);
             }
             catch (Exception ex) when (attempt < 2 && ex is IOException)
             {

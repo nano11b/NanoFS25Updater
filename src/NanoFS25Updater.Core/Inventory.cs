@@ -141,7 +141,6 @@ public sealed class ModInventory
     {
         using var sha = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
         using var md5 = IncrementalHash.CreateHash(HashAlgorithmName.MD5);
-        using var giants = IncrementalHash.CreateHash(HashAlgorithmName.MD5);
         var buffer = ArrayPool<byte>.Shared.Rent(128 * 1024);
         try
         {
@@ -150,10 +149,11 @@ public sealed class ModInventory
             {
                 sha.AppendData(buffer, 0, read);
                 md5.AppendData(buffer, 0, read);
-                giants.AppendData(buffer, 0, read);
             }
-            giants.AppendData(Encoding.UTF8.GetBytes(stem));
-            return (Convert.ToHexString(sha.GetHashAndReset()), Convert.ToHexString(md5.GetHashAndReset()), Convert.ToHexString(giants.GetHashAndReset()));
+            // GIANTS = MD5(archive bytes ‖ UTF-8 filename stem). Reuse one MD5 digest stream.
+            var plainMd5 = Convert.ToHexString(md5.GetCurrentHash());
+            md5.AppendData(Encoding.UTF8.GetBytes(stem));
+            return (Convert.ToHexString(sha.GetHashAndReset()), plainMd5, Convert.ToHexString(md5.GetHashAndReset()));
         }
         finally { ArrayPool<byte>.Shared.Return(buffer); }
     }

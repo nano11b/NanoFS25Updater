@@ -221,7 +221,8 @@ public sealed class SynchronizerTests : IDisposable
     public async Task RejectedAndFailedHttpDownloadsLeaveLocalModsUntouched()
     {
         using var unavailable = Http(_ => new(HttpStatusCode.ServiceUnavailable));
-        await Assert.ThrowsAsync<UpdaterException>(() => Create(unavailable).CheckAsync(Token));
+        // Persistent 5xx surfaces as IOException so the desktop offline-cache path can catch it.
+        await Assert.ThrowsAsync<IOException>(() => Create(unavailable).CheckAsync(Token));
         var data = Mod("2.0.0.0", "expected");
         using var http = Http(req => req.RequestUri!.AbsolutePath switch
         {

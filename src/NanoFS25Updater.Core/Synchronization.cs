@@ -54,7 +54,13 @@ public sealed class Synchronizer(IServerProvider server, TransferClient transfer
         return Comparison.Build(snapshot, mods, managed, platform?.Invoke());
     }
 
-    public async Task<SyncResult> SyncAsync(DownloadOptions options, IProgress<TransferProgress>? progress, CancellationToken token, bool allowReplacement = true)
+    public async Task<SyncResult> SyncAsync(
+        DownloadOptions options,
+        IProgress<TransferProgress>? progress,
+        CancellationToken token,
+        bool allowReplacement = true,
+        PackFallbackMode packFallback = PackFallbackMode.Allow,
+        Func<int, long?, CancellationToken, Task<bool>>? confirmPackFallback = null)
     {
         using var guard = Lock();
         RequireIdle();
@@ -70,6 +76,7 @@ public sealed class Synchronizer(IServerProvider server, TransferClient transfer
         var catalog = await server.GetDownloadsAsync(token);
         Directory.CreateDirectory(paths.Cache);
         var downloads = new System.Collections.Concurrent.ConcurrentDictionary<string, (string Path, LocalMod Mod)>(StringComparer.OrdinalIgnoreCase);
+        var failures = new System.Collections.Concurrent.ConcurrentBag<(string File, string Reason)>();
         int done = 0;
         int concurrency = Math.Clamp(options.Concurrency, 1, 6);
         if (options.LimitKiBPerSecond > 0) concurrency = Math.Min(concurrency, options.LimitKiBPerSecond);
@@ -89,7 +96,12 @@ public sealed class Synchronizer(IServerProvider server, TransferClient transfer
                 }
                 catch (UpdaterException) { FileSafety.RejectLinks(destination); File.Delete(destination); }
             }
-            if (!catalog.Individuals.TryGetValue(row.FileName, out var uri) || !server.Profile.SameOrigin(uri)) return;
+            if (!catalog.Individuals.TryGetValue(row.FileName, out var uri) || !server.Profile.SameOrigin(uri))
+            {
+                failures.Add((row.FileName, "No individual download URL is published for this archive."));
+                progress?.Report(new(row.FileName, "Individual download unavailable"));
+                return;
+            }
             try
             {
                 log?.Invoke("download", $"Downloading {row.FileName}.");
@@ -100,17 +112,34 @@ public sealed class Synchronizer(IServerProvider server, TransferClient transfer
             }
             catch (Exception ex) when (ex is IOException or UpdaterException)
             {
+                failures.Add((row.FileName, ex.Message));
                 progress?.Report(new(row.FileName, "Individual download failed"));
-                log?.Invoke("warning", "Individual download failed. Checking the complete pack fallback.");
+                log?.Invoke("warning", $"Individual download failed for {row.FileName}: {ex.Message}");
             }
         });
 
         var remaining = pending.Where(row => !downloads.ContainsKey(row.FileName)).ToArray();
+        bool usedPack = false;
         if (remaining.Length > 0)
         {
             if (catalog.Pack is null || !server.Profile.SameOrigin(catalog.Pack))
-                throw new UpdaterException("Some required archives are unavailable through the configured public download methods.");
+                throw new UpdaterException(DescribeUnavailable(remaining, failures));
+            long? remainingBytes = remaining.All(r => r.Remote?.Size is not null)
+                ? remaining.Sum(r => r.Remote!.Size!.Value) : null;
+            bool allowPack = packFallback switch
+            {
+                PackFallbackMode.Deny => false,
+                PackFallbackMode.Allow => true,
+                PackFallbackMode.Confirm => confirmPackFallback is null
+                    || await confirmPackFallback(remaining.Length, remainingBytes, token),
+                _ => true
+            };
+            if (!allowPack)
+                throw new UpdaterException(DescribeUnavailable(remaining, failures)
+                    + " The complete pack fallback was not used.");
+            log?.Invoke("download", $"Falling back to the complete pack for {remaining.Length} archive(s).");
             await FromPackAsync(first, catalog.Pack, remaining, options, downloads, progress, token);
+            usedPack = true;
         }
 
         // Check again before changing local state. Avoid installing files from a superseded snapshot.
@@ -142,7 +171,24 @@ public sealed class Synchronizer(IServerProvider server, TransferClient transfer
         var final = await BuildPlanAsync(latest, token);
         var changed = !latest.ManifestAvailable || latest.Fingerprint != first.Fingerprint;
         if (!changed) await JsonFile.WriteAsync(paths.LastSync, DateTimeOffset.UtcNow, token);
-        return new(final, installed, changed);
+        var failedNames = failures.Select(f => f.File).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+        return new(final, installed, changed, failedNames.Length == 0 ? null : failedNames, usedPack);
+    }
+
+    private static string DescribeUnavailable(
+        ModComparison[] remaining,
+        System.Collections.Concurrent.ConcurrentBag<(string File, string Reason)> failures)
+    {
+        var reasons = failures
+            .Where(f => remaining.Any(r => r.FileName.Equals(f.File, StringComparison.OrdinalIgnoreCase)))
+            .GroupBy(f => f.File, StringComparer.OrdinalIgnoreCase)
+            .Select(g => $"{g.Key}: {g.First().Reason}")
+            .Take(8)
+            .ToArray();
+        var detail = reasons.Length == 0
+            ? $"{remaining.Length} required archive(s) could not be downloaded individually."
+            : string.Join(" ", reasons);
+        return "Some required archives are unavailable through the configured public download methods. " + detail;
     }
 
     private async Task FromPackAsync(ServerSnapshot snapshot, Uri uri, ModComparison[] remaining, DownloadOptions options,

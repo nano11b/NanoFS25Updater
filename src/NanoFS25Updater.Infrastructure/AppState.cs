@@ -11,7 +11,13 @@ namespace NanoFS25Updater.Infrastructure;
 
 public sealed record AppSettings
 {
+    /// <summary>Settings document version. 0 = pre-1.3.0 single-server documents.</summary>
+    public int SchemaVersion { get; init; }
     public ServerProfile Server { get; init; } = new();
+    /// <summary>Active server profile id. Mirrored into <see cref="Server"/> for 1.2.x compatibility.</summary>
+    public string ActiveProfileId { get; init; } = "impulse101";
+    /// <summary>All configured server profiles. Null/empty documents migrate from <see cref="Server"/>.</summary>
+    public IReadOnlyList<ServerProfile>? Profiles { get; init; }
     public string? GameDirectory { get; init; }
     public string? GameProfile { get; init; }
     public string Theme { get; init; } = "Dark";
@@ -52,24 +58,32 @@ public sealed class AppState
         }
     }
 
+    public const int CurrentSchemaVersion = 1;
+
     public static AppSettings Normalize(AppSettings settings)
     {
-        var server = settings.Server ?? new ServerProfile();
-        if (server.BaseUrl is null) server = server with { BaseUrl = new ServerProfile().BaseUrl };
+        var defaults = new ServerProfile();
+        var server = NormalizeProfile(settings.Server ?? defaults, defaults);
+        var profiles = (settings.Profiles ?? [])
+            .Select(p => NormalizeProfile(p ?? defaults, defaults))
+            .Where(p => !string.IsNullOrWhiteSpace(p.Id))
+            .GroupBy(p => p.Id, StringComparer.OrdinalIgnoreCase)
+            .Select(g => g.First())
+            .ToList();
+        if (profiles.Count == 0) profiles.Add(server);
+        else if (!profiles.Any(p => p.Id.Equals(server.Id, StringComparison.OrdinalIgnoreCase)))
+            profiles.Insert(0, server);
+
+        var activeId = string.IsNullOrWhiteSpace(settings.ActiveProfileId) ? server.Id : settings.ActiveProfileId.Trim();
+        var active = profiles.FirstOrDefault(p => p.Id.Equals(activeId, StringComparison.OrdinalIgnoreCase)) ?? profiles[0];
         var download = settings.Download ?? new DownloadOptions();
         var release = settings.Release ?? new ReleaseSettings();
-        var defaults = new ServerProfile();
         return settings with
         {
-            Server = server with
-            {
-                Id = string.IsNullOrWhiteSpace(server.Id) ? defaults.Id : server.Id,
-                DisplayName = string.IsNullOrWhiteSpace(server.DisplayName) ? defaults.DisplayName : server.DisplayName,
-                Provider = string.IsNullOrWhiteSpace(server.Provider) ? defaults.Provider : server.Provider,
-                StatsSeconds = Clamp(server.StatsSeconds, 30, 3600, 60),
-                ManifestSeconds = Clamp(server.ManifestSeconds, 60, 86400, 900),
-                MapSeconds = Clamp(server.MapSeconds, 60, 86400, 300)
-            },
+            SchemaVersion = Math.Max(settings.SchemaVersion, CurrentSchemaVersion),
+            ActiveProfileId = active.Id,
+            Profiles = profiles,
+            Server = active,
             Theme = settings.Theme is "System" or "Light" or "Dark" ? settings.Theme : "Dark",
             Download = download with
             {
@@ -81,6 +95,20 @@ public sealed class AppState
                 Manifest = release.Manifest ?? ReleaseTrust.DefaultManifest,
                 Channel = release.Channel is "stable" or "beta" ? release.Channel : "stable"
             }
+        };
+    }
+
+    private static ServerProfile NormalizeProfile(ServerProfile server, ServerProfile defaults)
+    {
+        if (server.BaseUrl is null) server = server with { BaseUrl = defaults.BaseUrl };
+        return server with
+        {
+            Id = string.IsNullOrWhiteSpace(server.Id) ? defaults.Id : server.Id.Trim(),
+            DisplayName = string.IsNullOrWhiteSpace(server.DisplayName) ? defaults.DisplayName : server.DisplayName.Trim(),
+            Provider = string.IsNullOrWhiteSpace(server.Provider) ? defaults.Provider : server.Provider.Trim(),
+            StatsSeconds = Clamp(server.StatsSeconds, 30, 3600, 60),
+            ManifestSeconds = Clamp(server.ManifestSeconds, 60, 86400, 900),
+            MapSeconds = Clamp(server.MapSeconds, 60, 86400, 300)
         };
     }
 
@@ -98,7 +126,13 @@ public sealed class AppState
     public string? ReadCode(ServerProfile profile)
     {
         if (profile.CommunityFeed is not null) return null;
-        if (Environment.GetEnvironmentVariable(CodeVariable) is { Length: > 0 } provisioned) return provisioned.Trim();
+        // Prefer a profile-scoped env var. The legacy global variable applies only to Impulse101
+        // so multi-profile setups cannot accidentally send it to a third-party origin.
+        var scopedName = CodeVariable + "_" + profile.Id;
+        if (Environment.GetEnvironmentVariable(scopedName) is { Length: > 0 } scoped) return scoped.Trim();
+        if (profile.Id.Equals("impulse101", StringComparison.OrdinalIgnoreCase)
+            && Environment.GetEnvironmentVariable(CodeVariable) is { Length: > 0 } provisioned)
+            return provisioned.Trim();
         if (!OperatingSystem.IsWindows()) return null;
         var file = CodePath(profile);
         FileSafety.RejectLinks(file);

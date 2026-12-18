@@ -124,6 +124,24 @@ public sealed record TransferProgress(string Name, string Stage, long Bytes = 0,
         ? TimeSpan.FromSeconds(Math.Min((total - Bytes) / Speed, TimeSpan.MaxValue.TotalSeconds / 2)) : null;
 }
 public sealed record DownloadOptions(int Concurrency = 2, int LimitKiBPerSecond = 0, bool CachePack = true);
-public sealed record SyncResult(SyncPlan Plan, int Installed, bool ServerChanged);
+public sealed record SyncResult(
+    SyncPlan Plan,
+    int Installed,
+    bool ServerChanged,
+    IReadOnlyList<string>? FailedDownloads = null,
+    bool UsedPackFallback = false);
+
+/// <summary>
+/// Controls whether an incomplete individual download set may fall back to the complete pack.
+/// </summary>
+public enum PackFallbackMode
+{
+    /// <summary>Always use the pack when individuals remain (CLI default).</summary>
+    Allow,
+    /// <summary>Never download the pack; fail with the list of missing archives.</summary>
+    Deny,
+    /// <summary>Ask via callback before downloading the pack.</summary>
+    Confirm
+}
 public sealed class UpdaterException(string message) : Exception(message);
 
