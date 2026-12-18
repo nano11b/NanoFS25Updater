@@ -148,15 +148,15 @@ Exit criteria: visual language applied across all pages without functional regre
 
 1. [x] Dashboard readiness summary + primary CTAs (sync/check/join/open mods)
 2. [x] Mod Manager: attention filter, detail explanations (multi-select/context still open)
-3. [~] Downloads page progress column (full queue sections still open)
+3. [x] Downloads page: active / pending / failed / completed queues + progress
 4. [ ] Server monitoring page with latency/stale markers
-5. [x] Multi-profile switch/duplicate/export UI (import still open)
+5. [x] Multi-profile switch/duplicate/import/export UI
 6. [x] Launch → **Join Server** label + clipboard helper
 
 ### Phase 6 — Settings, notifications, backups, diagnostics
 
 1. [x] Settings IA (General, Appearance, FS25, Server Profiles, Downloads, Sync, Backups, Notifications, App Updates, Advanced, Diagnostics)
-2. [ ] Notification preferences + dedupe
+2. [x] Notification dedupe (10-minute window); preference toggle retained
 3. [ ] Backup retention UI (opt-in), integrity display, multi-restore
 4. [x] Diagnostics category + sanitized export entry point
 5. [ ] Tray/single-instance activation when already running

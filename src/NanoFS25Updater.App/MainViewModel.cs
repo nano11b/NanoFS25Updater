@@ -44,7 +44,10 @@ public sealed partial class MainViewModel : ObservableObject
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromSeconds(4) };
     // Keep CollectionViewSource alive: discarding it lets WPF detach the view and Refresh() throws NRE.
     private readonly CollectionViewSource _activeDownloadsSource = new();
+    private readonly CollectionViewSource _pendingDownloadsSource = new();
+    private readonly CollectionViewSource _failedDownloadsSource = new();
     private readonly CollectionViewSource _downloadHistorySource = new();
+    private readonly Dictionary<string, DateTimeOffset> _notificationDedupe = new(StringComparer.OrdinalIgnoreCase);
 
     public MainViewModel(AppState state, GameDiscovery discovery, UpdaterServices updater, ActivityLog log, ApplicationUpdates updates)
     {
@@ -57,10 +60,17 @@ public sealed partial class MainViewModel : ObservableObject
         Mods.Filter = item => item is ModComparison row && Matches(row);
         _activeDownloadsSource.Source = Transfers;
         ActiveDownloads = _activeDownloadsSource.View;
-        ActiveDownloads.Filter = item => item is DownloadRow row && IsActiveTransfer(row.Stage);
+        ActiveDownloads.Filter = item => item is DownloadRow row && row.Stage is "Downloading" or "Installing" or "Paused";
+        _pendingDownloadsSource.Source = Transfers;
+        PendingDownloads = _pendingDownloadsSource.View;
+        PendingDownloads.Filter = item => item is DownloadRow row && row.Stage == "Queued";
+        _failedDownloadsSource.Source = Transfers;
+        FailedDownloads = _failedDownloadsSource.View;
+        FailedDownloads.Filter = item => item is DownloadRow row && IsFailedTransfer(row.Stage);
         _downloadHistorySource.Source = Transfers;
         DownloadHistory = _downloadHistorySource.View;
-        DownloadHistory.Filter = item => item is DownloadRow row && !IsActiveTransfer(row.Stage);
+        DownloadHistory.Filter = item => item is DownloadRow row
+            && !IsActiveTransfer(row.Stage) && !IsFailedTransfer(row.Stage);
         FilteredBackups = CollectionViewSource.GetDefaultView(Backups);
         FilteredBackups.Filter = item => item is BackupRecord row && MatchesBackup(row);
         FilteredActivity = CollectionViewSource.GetDefaultView(Activity);
@@ -98,6 +108,8 @@ public sealed partial class MainViewModel : ObservableObject
     public ICollectionView Mods { get; }
     public ObservableCollection<DownloadRow> Transfers { get; } = [];
     public ICollectionView ActiveDownloads { get; }
+    public ICollectionView PendingDownloads { get; }
+    public ICollectionView FailedDownloads { get; }
     public ICollectionView DownloadHistory { get; }
     public ObservableCollection<BackupRecord> Backups { get; } = [];
     public ICollectionView FilteredBackups { get; }
@@ -598,6 +610,8 @@ public sealed partial class MainViewModel : ObservableObject
     private void RefreshTransferViews()
     {
         ActiveDownloads.Refresh();
+        PendingDownloads.Refresh();
+        FailedDownloads.Refresh();
         DownloadHistory.Refresh();
         ShowTransferProgress = Busy && (_syncing || Indeterminate || TotalProgress > 0
             || Transfers.Any(row => row is not null && IsActiveTransfer(row.Stage)));
@@ -605,6 +619,11 @@ public sealed partial class MainViewModel : ObservableObject
 
     private static bool IsActiveTransfer(string? stage) =>
         stage is "Downloading" or "Queued" or "Installing" or "Paused";
+
+    private static bool IsFailedTransfer(string? stage) =>
+        stage is "Individual download failed" or "Individual download unavailable" or "Cancelled" or "Failed"
+        || (stage?.Contains("failed", StringComparison.OrdinalIgnoreCase) == true
+            && stage is not ("Downloading" or "Queued" or "Installing" or "Paused"));
 
     private bool MatchesBackup(BackupRecord row) =>
         string.IsNullOrWhiteSpace(BackupSearch)
@@ -731,6 +750,16 @@ public sealed partial class MainViewModel : ObservableObject
     private bool HasFeedAccess() => _state.HasFeedAccess(_settings.Server);
     private void SendNotification(string title, string text)
     {
+        var key = title + "\n" + text;
+        var now = DateTimeOffset.UtcNow;
+        if (_notificationDedupe.TryGetValue(key, out var previous) && now - previous < TimeSpan.FromMinutes(10))
+            return;
+        _notificationDedupe[key] = now;
+        if (_notificationDedupe.Count > 64)
+        {
+            foreach (var stale in _notificationDedupe.Where(pair => now - pair.Value > TimeSpan.FromHours(1)).Select(pair => pair.Key).ToArray())
+                _notificationDedupe.Remove(stale);
+        }
         var kind = text.Contains("fail", StringComparison.OrdinalIgnoreCase)
             || text.Contains("unavailable", StringComparison.OrdinalIgnoreCase) ? "Warning" : "Info";
         ShowBanner(title, text, kind);

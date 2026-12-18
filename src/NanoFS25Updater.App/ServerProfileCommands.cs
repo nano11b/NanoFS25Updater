@@ -125,4 +125,47 @@ public sealed partial class MainViewModel
         Message = "Server profile exported without feed codes or credentials.";
         _log.Write("settings", "Exported non-secret server profile.");
     }
+
+    [RelayCommand]
+    private async Task ImportServerProfileAsync()
+    {
+        if (Busy) return;
+        var dialog = new OpenFileDialog
+        {
+            Title = "Import server profile",
+            Filter = "JSON profile (*.json)|*.json",
+            CheckFileExists = true
+        };
+        if (dialog.ShowDialog() != true) return;
+        try
+        {
+            var json = await File.ReadAllTextAsync(dialog.FileName);
+            var imported = ProfileImport.Parse(json);
+            var profiles = (_settings.Profiles ?? [_settings.Server]).ToList();
+            if (profiles.Any(p => p.Id.Equals(imported.Id, StringComparison.OrdinalIgnoreCase)))
+                imported = imported with { Id = imported.Id + "-" + Guid.NewGuid().ToString("N")[..4] };
+            profiles.Add(imported);
+            if (!Confirm(
+                    $"Import “{imported.DisplayName}” and switch to it? Feed codes are never imported — enter one in Settings if required.",
+                    "Import server profile"))
+                return;
+            _settings = AppState.Normalize(_settings with
+            {
+                Profiles = profiles,
+                ActiveProfileId = imported.Id,
+                Server = imported
+            });
+            await _state.SaveAsync(_settings);
+            ClearPlan();
+            _snapshot = null;
+            Connection = "Unchecked";
+            LoadSettings();
+            Message = $"Imported {imported.DisplayName}. Test the connection before synchronizing.";
+            _log.Write("settings", $"Imported server profile {imported.Id}.");
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or UpdaterException or JsonException)
+        {
+            Message = ex is UpdaterException update ? update.Message : "The profile file could not be imported.";
+        }
+    }
 }

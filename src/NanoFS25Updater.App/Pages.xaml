@@ -170,7 +170,7 @@
     </DataGrid>
     </DockPanel></DockPanel></DataTemplate>
 <DataTemplate x:Key="DownloadsPage"><ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"><StackPanel Margin="24,20,24,25">
-  <TextBlock Text="Active transfers stay separate from completed and failed history." Style="{StaticResource PageDescription}" Margin="0,0,0,10"/>
+  <TextBlock Text="Queued, active, failed, and completed transfers for the current synchronization session." Style="{StaticResource PageDescription}" Margin="0,0,0,10"/>
   <WrapPanel>
     <Button Content="Pause" Command="{Binding PauseCommand}" Margin="0,0,8,7" Style="{StaticResource Secondary}"/>
     <Button Content="Resume or retry" Command="{Binding ResumeCommand}" Margin="0,0,8,7" Style="{StaticResource Primary}"/>
@@ -180,7 +180,7 @@
   <TextBlock Text="{Binding TransferSummary}" Style="{StaticResource Subtle}" Margin="0,4,0,8"/>
   <ProgressBar Value="{Binding TotalProgress}" IsIndeterminate="{Binding Indeterminate}" Margin="0,0,0,16" Visibility="{Binding ShowTransferProgress, Converter={StaticResource Visible}}"/>
   <TextBlock Text="Active" Style="{StaticResource Section}" Margin="0,0,0,8"/>
-  <DataGrid ItemsSource="{Binding ActiveDownloads}" MaxHeight="220" Margin="0,0,0,16" AutomationProperties.Name="Active downloads">
+  <DataGrid ItemsSource="{Binding ActiveDownloads}" MaxHeight="180" Margin="0,0,0,14" AutomationProperties.Name="Active downloads">
     <DataGrid.Columns>
       <DataGridTextColumn Header="Download" Binding="{Binding Name}" Width="2*"/>
       <DataGridTextColumn Header="Stage" Binding="{Binding Stage}" Width="*"/>
@@ -196,10 +196,25 @@
       </DataGridTemplateColumn>
     </DataGrid.Columns>
   </DataGrid>
+  <TextBlock Text="Pending" Style="{StaticResource Section}" Margin="0,0,0,8"/>
+  <DataGrid ItemsSource="{Binding PendingDownloads}" MaxHeight="140" Margin="0,0,0,14" AutomationProperties.Name="Pending downloads">
+    <DataGrid.Columns>
+      <DataGridTextColumn Header="Download" Binding="{Binding Name}" Width="2*"/>
+      <DataGridTextColumn Header="Stage" Binding="{Binding Stage}" Width="*"/>
+    </DataGrid.Columns>
+  </DataGrid>
+  <TextBlock Text="Failed" Style="{StaticResource Section}" Margin="0,0,0,8"/>
+  <DataGrid ItemsSource="{Binding FailedDownloads}" MaxHeight="140" Margin="0,0,0,14" AutomationProperties.Name="Failed downloads">
+    <DataGrid.Columns>
+      <DataGridTextColumn Header="Download" Binding="{Binding Name}" Width="2*"/>
+      <DataGridTextColumn Header="Stage" Binding="{Binding Stage}" Width="*"/>
+      <DataGridTextColumn Header="Transferred" Binding="{Binding Transfer}" Width="130"/>
+    </DataGrid.Columns>
+  </DataGrid>
   <DockPanel Margin="0,0,0,8">
-    <TextBlock Text="History" Style="{StaticResource Section}" VerticalAlignment="Center"/>
+    <TextBlock Text="Completed" Style="{StaticResource Section}" VerticalAlignment="Center"/>
   </DockPanel>
-  <DataGrid ItemsSource="{Binding DownloadHistory}" MinHeight="160" AutomationProperties.Name="Download history">
+  <DataGrid ItemsSource="{Binding DownloadHistory}" MinHeight="140" AutomationProperties.Name="Download history">
     <DataGrid.Columns>
       <DataGridTextColumn Header="Download" Binding="{Binding Name}" Width="2*"/>
       <DataGridTextColumn Header="Stage" Binding="{Binding Stage}" Width="*"/>
@@ -340,6 +355,7 @@
       <WrapPanel DockPanel.Dock="Right" Margin="8,0,0,0">
         <Button Content="Switch" Command="{Binding SwitchServerProfileCommand}" Margin="0,0,8,0" Style="{StaticResource Primary}" IsEnabled="{Binding SettingsActionsEnabled}" ToolTip="Activate the selected server profile"/>
         <Button Content="Duplicate" Command="{Binding DuplicateServerProfileCommand}" Margin="0,0,8,0" Style="{StaticResource Secondary}" IsEnabled="{Binding SettingsActionsEnabled}" ToolTip="Copy the active profile for another server"/>
+        <Button Content="Import" Command="{Binding ImportServerProfileCommand}" Margin="0,0,8,0" Style="{StaticResource Secondary}" IsEnabled="{Binding SettingsActionsEnabled}" ToolTip="Import a non-secret profile JSON"/>
         <Button Content="Export" Command="{Binding ExportServerProfileCommand}" Style="{StaticResource Secondary}" IsEnabled="{Binding SettingsActionsEnabled}" ToolTip="Export non-secret profile settings as JSON"/>
       </WrapPanel>
       <ComboBox ItemsSource="{Binding ServerProfileChoices}" SelectedValue="{Binding SelectedServerProfileId}"

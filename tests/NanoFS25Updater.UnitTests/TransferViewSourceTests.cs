@@ -7,8 +7,12 @@ public sealed class TransferViewSourceTests
     {
         var source = File.ReadAllText(FindMainViewModel());
         Assert.Contains("private readonly CollectionViewSource _activeDownloadsSource", source);
+        Assert.Contains("private readonly CollectionViewSource _pendingDownloadsSource", source);
+        Assert.Contains("private readonly CollectionViewSource _failedDownloadsSource", source);
         Assert.Contains("private readonly CollectionViewSource _downloadHistorySource", source);
         Assert.Contains("_activeDownloadsSource.Source = Transfers", source);
+        Assert.Contains("_pendingDownloadsSource.Source = Transfers", source);
+        Assert.Contains("_failedDownloadsSource.Source = Transfers", source);
         Assert.Contains("_downloadHistorySource.Source = Transfers", source);
         Assert.DoesNotContain("ActiveDownloads = new CollectionViewSource { Source = Transfers }.View", source);
         Assert.DoesNotContain("DownloadHistory = new CollectionViewSource { Source = Transfers }.View", source);
