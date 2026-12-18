@@ -77,6 +77,7 @@ public sealed partial class MainViewModel : ObservableObject
         FilteredActivity.Filter = item => item is ActivityLog.Event row
             && ActivityStatuses.Matches(row.Category, row.Message, ActivityFilter, ActivitySearch);
         EnsureServerBrowserView();
+        EnsureModLibraryView();
         _timer.Tick += async (_, _) => await PollAsync();
     }
 
@@ -91,9 +92,9 @@ public sealed partial class MainViewModel : ObservableObject
     public IReadOnlyList<Navigation> NavigationItems { get; } =
     [
         new("Dashboard", "\uE80F"), new("Servers", "\uE8F1"), new("Server", "\uE968"),
-        new("Mod Manager", "\uE8A9"), new("Downloads", "\uE896"), new("Backups", "\uE8B7"),
-        new("Activity", "\uE823"), new("Settings", "\uE713"), new("Help and Support", "\uE897"),
-        new("About", "\uE946")
+        new("Mod Manager", "\uE8A9"), new("Mod Library", "\uE8CE"), new("Downloads", "\uE896"),
+        new("Backups", "\uE8B7"), new("Activity", "\uE823"), new("Settings", "\uE713"),
+        new("Help and Support", "\uE897"), new("About", "\uE946")
     ];
     public string[] Filters { get; } =
     [
@@ -277,6 +278,7 @@ public sealed partial class MainViewModel : ObservableObject
         if (next == "Setup") { WizardStep = 0; SetWizard(); }
         if (next == "Activity") RefreshActivity();
         if (next == "Servers") RefreshServerBrowser();
+        if (next == "Mod Library") _ = RefreshModLibraryAsync();
         if (next == "Backups" && !Busy) _ = LoadBackupsAsync();
     }
 

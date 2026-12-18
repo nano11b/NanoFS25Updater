@@ -191,6 +191,41 @@
     </StackPanel>
   </Border>
 </StackPanel></ScrollViewer></DataTemplate>
+<DataTemplate x:Key="ModLibraryPage"><DockPanel Margin="24,20,24,25">
+  <StackPanel DockPanel.Dock="Top">
+    <TextBlock Text="Index of known local archives and cached server listings. Shared content-addressed cache and collection profiles come later in 1.4.0." Style="{StaticResource PageDescription}" Margin="0,0,0,10"/>
+    <TextBlock Text="{Binding ModLibrarySummary}" Style="{StaticResource Subtle}" Margin="0,0,0,10"/>
+    <WrapPanel Margin="0,0,0,10">
+      <TextBox Width="220" Style="{StaticResource SearchField}" Text="{Binding ModLibrarySearch, UpdateSourceTrigger=PropertyChanged}"
+               AutomationProperties.Name="Search mod library" ToolTip="Search by name, file, or version" Margin="0,0,8,7"/>
+      <ComboBox Width="160" ItemsSource="{Binding ModLibraryFilters}" SelectedItem="{Binding ModLibraryFilter}"
+                AutomationProperties.Name="Filter mod library" Margin="0,0,8,7"/>
+      <Button Content="Refresh index" Command="{Binding RefreshModLibraryListCommand}" Margin="0,0,8,7"
+              Style="{StaticResource Secondary}" ToolTip="Rebuild from the current sync plan or cached inventory"/>
+      <Button Content="Open Mod Manager" Command="{Binding NavigateCommand}" CommandParameter="Mod Manager" Margin="0,0,8,7"
+              Style="{StaticResource Secondary}" ToolTip="Compare and synchronize against the active server"/>
+    </WrapPanel>
+    <Border Style="{StaticResource EmptyState}" Margin="0,0,0,10" Visibility="{Binding ModLibraryEmpty, Converter={StaticResource Visible}}">
+      <StackPanel>
+        <TextBlock Text="No archives in this view" Style="{StaticResource EmptyStateTitle}"/>
+        <TextBlock Text="Check the active server or clear the search filter to see indexed ZIPs." Style="{StaticResource Subtle}" Margin="0,4,0,0"/>
+      </StackPanel>
+    </Border>
+  </StackPanel>
+  <DataGrid ItemsSource="{Binding FilteredModLibrary}" AutoGenerateColumns="False" IsReadOnly="True"
+            SelectionMode="Single" HeadersVisibility="Column" CanUserAddRows="False"
+            AutomationProperties.Name="Mod library archives">
+    <DataGrid.Columns>
+      <DataGridTextColumn Header="Name" Binding="{Binding Name}" Width="2*" MinWidth="120"/>
+      <DataGridTextColumn Header="File" Binding="{Binding FileName}" Width="*" MinWidth="100"/>
+      <DataGridTextColumn Header="Version" Binding="{Binding Version}" Width="90"/>
+      <DataGridTextColumn Header="Source" Binding="{Binding Source}" Width="90"/>
+      <DataGridTextColumn Header="Integrity" Binding="{Binding Integrity}" Width="110"/>
+      <DataGridTextColumn Header="Association" Binding="{Binding Association}" Width="*" MinWidth="120"/>
+      <DataGridTextColumn Header="Size" Binding="{Binding SizeLabel}" Width="90"/>
+    </DataGrid.Columns>
+  </DataGrid>
+</DockPanel></DataTemplate>
 <DataTemplate x:Key="ModsPage"><DockPanel Margin="24,20,24,25"><StackPanel DockPanel.Dock="Top">
     <TextBlock Text="Compare local ZIPs with the server manifest, then verify or synchronize." Style="{StaticResource PageDescription}" Margin="0,0,0,10"/>
     <WrapPanel>

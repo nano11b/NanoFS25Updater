@@ -131,6 +131,7 @@
                         <DataTrigger Binding="{Binding Page}" Value="Servers"><Setter Property="ContentTemplate" Value="{StaticResource ServersPage}"/></DataTrigger>
                         <DataTrigger Binding="{Binding Page}" Value="Server"><Setter Property="ContentTemplate" Value="{StaticResource ServerPage}"/></DataTrigger>
                         <DataTrigger Binding="{Binding Page}" Value="Mod Manager"><Setter Property="ContentTemplate" Value="{StaticResource ModsPage}"/></DataTrigger>
+                        <DataTrigger Binding="{Binding Page}" Value="Mod Library"><Setter Property="ContentTemplate" Value="{StaticResource ModLibraryPage}"/></DataTrigger>
                         <DataTrigger Binding="{Binding Page}" Value="Downloads"><Setter Property="ContentTemplate" Value="{StaticResource DownloadsPage}"/></DataTrigger>
                         <DataTrigger Binding="{Binding Page}" Value="Backups"><Setter Property="ContentTemplate" Value="{StaticResource BackupsPage}"/></DataTrigger>
                         <DataTrigger Binding="{Binding Page}" Value="Activity"><Setter Property="ContentTemplate" Value="{StaticResource ActivityPage}"/></DataTrigger>
