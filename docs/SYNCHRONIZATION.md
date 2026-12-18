@@ -10,9 +10,9 @@ The installed version comes from the localized `modDesc.xml` inside the ZIP. Ver
 
 ## Transfer and installation
 
-- Download changed or missing mods using public individual links, at two concurrent transfers by default. Fallback uses the outer ZIP for filenames that could not be fetched individually.
+- Download changed or missing mods using public individual links, at two concurrent transfers by default. A shared token-bucket bandwidth gate applies the KiB/s cap across workers. Fallback uses the outer ZIP for filenames that could not be fetched individually; the desktop app confirms before downloading a complete pack.
 - Cache the outer pack when the active fingerprint matches and the needed archives have known checksums. The cache itself must pass SHA-256 before reuse, and extracted archives are verified again. A manifest change invalidates cache reuse.
-- Use validator-matched HTTP ranges to reuse partial downloads. A host returning a full response restarts the transfer. The supplied server ignored the tested range requests. Download limits, inactivity deadlines, retries, and cancellation bound resource use.
+- Resume keys are per archive (URL + server hash + size). Validator-matched HTTP ranges reuse partial downloads only with a strong ETag and a validated 206. A host returning a full response drains the partial and restarts. Download limits, inactivity deadlines, retries, and cancellation bound resource use.
 - Check the active list again before installation. The engine stages bytes beside the destination, makes and verifies a backup when replacing an existing mod, records recovery state, installs with a same-volume move, and verifies the installed file. The final check reports server changes that race installation.
 - Preserve personal ZIPs. Retired managed files stay in place until explicitly archived. **Archive all unrelated** is opt-in and moves unrelated ZIPs into verified recoverable backups. Restore also backs up the existing archive if it needs replacement.
 

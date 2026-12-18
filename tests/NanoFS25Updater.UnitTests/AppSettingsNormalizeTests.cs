@@ -18,4 +18,21 @@ public sealed class AppSettingsNormalizeTests
         Assert.Equal("giants", settings.Server.Provider);
         Assert.NotNull(settings.Server.BaseUrl);
     }
+
+    [Fact]
+    public void NormalizeMigratesSingleServerIntoProfilesList()
+    {
+        var settings = AppState.Normalize(new AppSettings
+        {
+            SchemaVersion = 0,
+            Server = new ServerProfile { Id = "impulse101", DisplayName = "Impulse101 - NYC" }
+        });
+
+        Assert.Equal(AppState.CurrentSchemaVersion, settings.SchemaVersion);
+        Assert.Equal("impulse101", settings.ActiveProfileId);
+        Assert.NotNull(settings.Profiles);
+        Assert.Single(settings.Profiles!);
+        Assert.Equal("impulse101", settings.Profiles![0].Id);
+        Assert.Equal(settings.Server.Id, settings.ActiveProfileId);
+    }
 }

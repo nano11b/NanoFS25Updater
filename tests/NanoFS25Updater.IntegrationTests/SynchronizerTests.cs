@@ -221,7 +221,8 @@ public sealed class SynchronizerTests : IDisposable
     public async Task RejectedAndFailedHttpDownloadsLeaveLocalModsUntouched()
     {
         using var unavailable = Http(_ => new(HttpStatusCode.ServiceUnavailable));
-        await Assert.ThrowsAsync<UpdaterException>(() => Create(unavailable).CheckAsync(Token));
+        // Persistent 5xx surfaces as IOException so the desktop offline-cache path can catch it.
+        await Assert.ThrowsAsync<IOException>(() => Create(unavailable).CheckAsync(Token));
         var data = Mod("2.0.0.0", "expected");
         using var http = Http(req => req.RequestUri!.AbsolutePath switch
         {
@@ -279,6 +280,98 @@ public sealed class SynchronizerTests : IDisposable
         using var http = Http(_ => Stats(Mod("2.0.0.0", "new")));
         await Assert.ThrowsAsync<UpdaterException>(() => Create(http).SyncAsync(new(), null, Token, allowReplacement: false));
         Assert.Equal(old, File.ReadAllBytes(Path.Combine(Mods, ExpectedZip)));
+    }
+
+    [Fact]
+    public async Task PackFallbackDenyLeavesLocalStateUntouched()
+    {
+        var exact = Mod("2.0.0.0", "expected");
+        int packs = 0;
+        using var http = Http(req => req.RequestUri!.AbsolutePath switch
+        {
+            "/feed/dedicated-server-stats.xml" => Stats(exact),
+            "/mods.html" => Ok($"<a href='/mods/{ExpectedZip}'>Download</a>"),
+            "/mods/" + ExpectedZip => new(HttpStatusCode.Forbidden),
+            "/all_mods_download" => CountPack(),
+            _ => new(HttpStatusCode.NotFound)
+        });
+        HttpResponseMessage CountPack() { packs++; return Ok(Zip((ExpectedZip, exact))); }
+        var sync = Create(http);
+        var error = await Assert.ThrowsAsync<UpdaterException>(() =>
+            sync.SyncAsync(new(), null, Token, packFallback: PackFallbackMode.Deny));
+        Assert.Contains("complete pack fallback was not used", error.Message, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal(0, packs);
+        Assert.False(File.Exists(Path.Combine(Mods, ExpectedZip)));
+    }
+
+    [Fact]
+    public async Task PackFallbackConfirmCanDeclineWithoutDownloading()
+    {
+        var exact = Mod("2.0.0.0", "expected");
+        int packs = 0;
+        using var http = Http(req => req.RequestUri!.AbsolutePath switch
+        {
+            "/feed/dedicated-server-stats.xml" => Stats(exact),
+            "/mods.html" => Ok($"<a href='/mods/{ExpectedZip}'>Download</a>"),
+            "/mods/" + ExpectedZip => new(HttpStatusCode.Forbidden),
+            "/all_mods_download" => CountPack(),
+            _ => new(HttpStatusCode.NotFound)
+        });
+        HttpResponseMessage CountPack() { packs++; return Ok(Zip((ExpectedZip, exact))); }
+        var sync = Create(http);
+        await Assert.ThrowsAsync<UpdaterException>(() => sync.SyncAsync(new(), null, Token,
+            packFallback: PackFallbackMode.Confirm,
+            confirmPackFallback: (_, _, _) => Task.FromResult(false)));
+        Assert.Equal(0, packs);
+    }
+
+    [Fact]
+    public async Task SyncRejectsWhenGameIsRunning()
+    {
+        var exact = Mod("2.0.0.0", "expected");
+        using var http = Http(req => req.RequestUri!.AbsolutePath switch
+        {
+            "/feed/dedicated-server-stats.xml" => Stats(exact),
+            "/mods.html" => Ok($"<a href='/mods/{ExpectedZip}'>Download</a>"),
+            "/mods/" + ExpectedZip => Ok(exact),
+            _ => new(HttpStatusCode.NotFound)
+        });
+        var error = await Assert.ThrowsAsync<UpdaterException>(() =>
+            Create(http, running: () => true).SyncAsync(new(), null, Token));
+        Assert.Contains("Close Farming Simulator 25", error.Message, StringComparison.OrdinalIgnoreCase);
+        Assert.False(File.Exists(Path.Combine(Mods, ExpectedZip)));
+    }
+
+    [Fact]
+    public async Task PruneBackupsKeepsNewestPerFileWithinRetention()
+    {
+        var old = Mod("1.0.0.0", "old");
+        var newer = Mod("2.0.0.0", "new");
+        await File.WriteAllBytesAsync(Path.Combine(Mods, ExpectedZip), old);
+        using var http = Http(req => req.RequestUri!.AbsolutePath switch
+        {
+            "/feed/dedicated-server-stats.xml" => Stats(newer),
+            "/mods.html" => Ok($"<a href='/mods/{ExpectedZip}'>Download</a>"),
+            "/mods/" + ExpectedZip => Ok(newer),
+            _ => new(HttpStatusCode.NotFound)
+        });
+        var sync = Create(http);
+        await sync.SyncAsync(new(), null, Token);
+        var first = Assert.Single(await sync.BackupsAsync(Token));
+        // Age the first backup past the retention window, then create a second replacement backup.
+        var firstMeta = Path.Combine(sync.Paths.Backups, first.Id + ".json");
+        var aged = first with { CreatedAt = DateTimeOffset.UtcNow.AddDays(-40) };
+        await JsonFile.WriteAsync(firstMeta, aged);
+        await File.WriteAllBytesAsync(Path.Combine(Mods, ExpectedZip), newer);
+        await sync.SyncAsync(new(), null, Token); // no change — force another backup via archive
+        await sync.ArchiveAsync(ExpectedZip, Token);
+        var before = await sync.BackupsAsync(Token);
+        Assert.True(before.Count >= 2);
+        var pruned = await sync.PruneBackupsAsync(30, Token);
+        Assert.True(pruned >= 1);
+        var after = await sync.BackupsAsync(Token);
+        Assert.Contains(after, row => row.FileName == ExpectedZip);
+        Assert.DoesNotContain(after, row => row.Id == first.Id);
     }
 
     private Synchronizer Create(HttpClient client, Func<bool>? running = null)

@@ -44,7 +44,10 @@ public sealed partial class MainViewModel : ObservableObject
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromSeconds(4) };
     // Keep CollectionViewSource alive: discarding it lets WPF detach the view and Refresh() throws NRE.
     private readonly CollectionViewSource _activeDownloadsSource = new();
+    private readonly CollectionViewSource _pendingDownloadsSource = new();
+    private readonly CollectionViewSource _failedDownloadsSource = new();
     private readonly CollectionViewSource _downloadHistorySource = new();
+    private readonly Dictionary<string, DateTimeOffset> _notificationDedupe = new(StringComparer.OrdinalIgnoreCase);
 
     public MainViewModel(AppState state, GameDiscovery discovery, UpdaterServices updater, ActivityLog log, ApplicationUpdates updates)
     {
@@ -57,10 +60,17 @@ public sealed partial class MainViewModel : ObservableObject
         Mods.Filter = item => item is ModComparison row && Matches(row);
         _activeDownloadsSource.Source = Transfers;
         ActiveDownloads = _activeDownloadsSource.View;
-        ActiveDownloads.Filter = item => item is DownloadRow row && IsActiveTransfer(row.Stage);
+        ActiveDownloads.Filter = item => item is DownloadRow row && row.Stage is "Downloading" or "Installing" or "Paused";
+        _pendingDownloadsSource.Source = Transfers;
+        PendingDownloads = _pendingDownloadsSource.View;
+        PendingDownloads.Filter = item => item is DownloadRow row && row.Stage == "Queued";
+        _failedDownloadsSource.Source = Transfers;
+        FailedDownloads = _failedDownloadsSource.View;
+        FailedDownloads.Filter = item => item is DownloadRow row && IsFailedTransfer(row.Stage);
         _downloadHistorySource.Source = Transfers;
         DownloadHistory = _downloadHistorySource.View;
-        DownloadHistory.Filter = item => item is DownloadRow row && !IsActiveTransfer(row.Stage);
+        DownloadHistory.Filter = item => item is DownloadRow row
+            && !IsActiveTransfer(row.Stage) && !IsFailedTransfer(row.Stage);
         FilteredBackups = CollectionViewSource.GetDefaultView(Backups);
         FilteredBackups.Filter = item => item is BackupRecord row && MatchesBackup(row);
         FilteredActivity = CollectionViewSource.GetDefaultView(Activity);
@@ -74,6 +84,7 @@ public sealed partial class MainViewModel : ObservableObject
     public bool CanHide => _settings.Tray && _settings.MinimizeToTray;
     public bool TrayEnabled => _settings.Tray;
     public string VersionLabel => $"Version {ApplicationUpdates.CurrentVersion}";
+    public string DiagnosticsOs => Environment.OSVersion.VersionString;
     public string PublisherVersion => $"Seven Labs · {VersionLabel}";
     public string? EnteredCode { private get; set; }
     public IReadOnlyList<Navigation> NavigationItems { get; } =
@@ -82,12 +93,23 @@ public sealed partial class MainViewModel : ObservableObject
         new("Downloads", "\uE896"), new("Backups", "\uE8B7"), new("Activity", "\uE823"),
         new("Settings", "\uE713"), new("Help and Support", "\uE897"), new("About", "\uE946")
     ];
-    public string[] Filters { get; } = ["All mods", "Missing", "Updates", "Verified", "Corrupted", "Personal", "No longer required", "Unverified and DLC"];
-    public string[] SettingsCategories { get; } = ["All", "Game", "Profile", "Mods", "Server", "Advanced"];
+    public string[] Filters { get; } =
+    [
+        "All mods", "Needs attention", "Missing", "Updates", "Verified", "Corrupted",
+        "Personal", "No longer required", "Unverified and DLC"
+    ];
+    public string[] SettingsCategories { get; } =
+    [
+        "General", "Appearance", "Farming Simulator 25", "Server Profiles", "Downloads",
+        "Synchronization", "Backups and Storage", "Notifications", "Application Updates",
+        "Advanced", "Diagnostics"
+    ];
     public string[] ActivityFilters { get; } = ["All events", "Errors", "Warnings", "Info"];
     public ICollectionView Mods { get; }
     public ObservableCollection<DownloadRow> Transfers { get; } = [];
     public ICollectionView ActiveDownloads { get; }
+    public ICollectionView PendingDownloads { get; }
+    public ICollectionView FailedDownloads { get; }
     public ICollectionView DownloadHistory { get; }
     public ObservableCollection<BackupRecord> Backups { get; } = [];
     public ICollectionView FilteredBackups { get; }
@@ -95,17 +117,25 @@ public sealed partial class MainViewModel : ObservableObject
     public ICollectionView FilteredActivity { get; }
     public ObservableCollection<LocationRow> Locations { get; } = [];
     public ObservableCollection<ModComparison> Attention { get; } = [];
+    public ObservableCollection<string> ConnectionHistory { get; } = [];
 
     [ObservableProperty] private string page = "Dashboard";
     [ObservableProperty] private bool sidebarExpanded = true;
     [ObservableProperty] private bool busy;
     [ObservableProperty] private string message = "Checking your FS25 installation…";
     [ObservableProperty] private string readiness = "Configuration required";
+    [ObservableProperty] private ReadinessState readinessState = ReadinessState.ConfigurationRequired;
     [ObservableProperty] private string serverStatus = "Server not checked";
     [ObservableProperty] private string syncStatus = "Configuration required";
     [ObservableProperty] private string downloadStatus = "No active downloads";
     [ObservableProperty] private string gameInstallStatus = "Detecting";
     [ObservableProperty] private string applicationUpdateStatus = "Application update not checked";
+    [ObservableProperty] private StatusTone readinessTone = StatusTone.Warning;
+    [ObservableProperty] private StatusTone serverTone = StatusTone.Neutral;
+    [ObservableProperty] private StatusTone syncTone = StatusTone.Warning;
+    [ObservableProperty] private StatusTone downloadTone = StatusTone.Neutral;
+    [ObservableProperty] private StatusTone gameInstallTone = StatusTone.Neutral;
+    [ObservableProperty] private StatusTone applicationUpdateTone = StatusTone.Neutral;
     [ObservableProperty] private string connection = "Unchecked";
     [ObservableProperty] private string serverName = "Impulse101 - NYC";
     [ObservableProperty] private string mapName = "Waiting for server";
@@ -116,6 +146,9 @@ public sealed partial class MainViewModel : ObservableObject
     private bool _offline;
     [ObservableProperty] private string inGameTime = "—";
     [ObservableProperty] private string lastCheck = "Never";
+    [ObservableProperty] private string serverLatency = "Not measured";
+    [ObservableProperty] private string feedFreshness = "Unchecked";
+    [ObservableProperty] private bool serverDataStale;
     [ObservableProperty] private string lastSync = "Never";
     [ObservableProperty] private string required = "—";
     [ObservableProperty] private string verified = "—";
@@ -144,7 +177,7 @@ public sealed partial class MainViewModel : ObservableObject
     [ObservableProperty] private string activitySearch = "";
     [ObservableProperty] private string activityFilter = "All events";
     [ObservableProperty] private bool activityEmpty = true;
-    [ObservableProperty] private string settingsCategory = "All";
+    [ObservableProperty] private string settingsCategory = "General";
     [ObservableProperty] private string bannerTitle = "";
     [ObservableProperty] private string bannerText = "";
     [ObservableProperty] private string bannerKind = "Info";
@@ -255,11 +288,18 @@ public sealed partial class MainViewModel : ObservableObject
         { Message = "Windows could not open the link."; }
     }
 
-    public bool ShowSettingsGame => SettingsCategory is "All" or "Game";
-    public bool ShowSettingsProfile => SettingsCategory is "All" or "Profile";
-    public bool ShowSettingsMods => SettingsCategory is "All" or "Mods";
-    public bool ShowSettingsServer => SettingsCategory is "All" or "Server";
-    public bool ShowSettingsAdvanced => SettingsCategory is "All" or "Advanced";
+    public bool ShowSettingsGeneral => SettingsCategory is "General";
+    public bool ShowSettingsAppearance => SettingsCategory is "Appearance";
+    public bool ShowSettingsGame => SettingsCategory is "Farming Simulator 25";
+    public bool ShowSettingsProfile => SettingsCategory is "Farming Simulator 25";
+    public bool ShowSettingsMods => SettingsCategory is "Backups and Storage";
+    public bool ShowSettingsServer => SettingsCategory is "Server Profiles";
+    public bool ShowSettingsDownloads => SettingsCategory is "Downloads";
+    public bool ShowSettingsSync => SettingsCategory is "Synchronization";
+    public bool ShowSettingsNotifications => SettingsCategory is "Notifications";
+    public bool ShowSettingsUpdates => SettingsCategory is "Application Updates";
+    public bool ShowSettingsAdvanced => SettingsCategory is "Advanced";
+    public bool ShowSettingsDiagnostics => SettingsCategory is "Diagnostics";
     public bool BannerIsWarning => BannerKind == "Warning";
     public bool BannerIsError => BannerKind == "Error";
     public bool BannerIsInfo => BannerKind is not ("Warning" or "Error");
@@ -280,10 +320,12 @@ public sealed partial class MainViewModel : ObservableObject
         Message = "Checking the dedicated server…";
         var server = _updater.Server(_settings);
         ServerSnapshot snapshot;
+        var clock = Stopwatch.StartNew();
         try
         {
             snapshot = await server.GetSnapshotAsync(token);
             _offline = false;
+            RecordLatency(clock.Elapsed, live: true);
         }
         catch (IOException)
         {
@@ -318,7 +360,10 @@ public sealed partial class MainViewModel : ObservableObject
         {
             Connection = "Checking";
             var server = _updater.Server(_settings);
-            SetSnapshot(await server.GetSnapshotAsync(token), false);
+            var clock = Stopwatch.StartNew();
+            var snapshot = await server.GetSnapshotAsync(token);
+            RecordLatency(clock.Elapsed, live: true);
+            SetSnapshot(snapshot, false);
             var catalogTask = server.GetDownloadsAsync(token);
             var careerTask = server.GetSavegameSummaryAsync(token);
             var vehiclesTask = server.GetSavegameSummaryAsync(token, SavegameSection.Vehicles);
@@ -347,6 +392,8 @@ public sealed partial class MainViewModel : ObservableObject
         GameVersion = snapshot.Version ?? "Unavailable";
         UpdateGameVersionNote();
         LastCheck = snapshot.CheckedAt.LocalDateTime.ToString("g");
+        RefreshFreshness(snapshot.CheckedAt, offline: false);
+        NoteConnectionHistory($"Connected · {snapshot.Name} · {LastCheck}");
         if (double.TryParse(snapshot.DayTime, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture,
             out var time) && time is >= 0 and < 86_400_000) InGameTime = TimeSpan.FromMilliseconds(time).ToString(@"hh\:mm");
         else InGameTime = snapshot.DayTime ?? "Unavailable";
@@ -402,6 +449,8 @@ public sealed partial class MainViewModel : ObservableObject
             && _snapshot?.Fingerprint == _plan.Server.Fingerprint;
         bool planReady = _plan?.Ready == true && Connection == "Feed responding";
         bool needsDownload = _plan?.Mods.Any(m => m.NeedsDownload) == true;
+        bool dlcRequired = _plan?.Mods.Any(m => m.Status == ModStatus.PlatformDlc) == true;
+        bool gameRunning = GameDiscovery.IsRunning();
 
         ServerStatus = AppStatuses.Server(Connection, _offline);
         SyncStatus = AppStatuses.Sync(_syncing && Busy, _syncFailed, configurationReady, manifestCurrent, planReady, needsDownload, _offline);
@@ -409,17 +458,27 @@ public sealed partial class MainViewModel : ObservableObject
         GameInstallStatus = AppStatuses.GameInstall(_game is not null, _profile is { Error: null, ModsDirectory: not null }, _profile?.Error);
         ApplicationUpdateStatus = AppStatuses.ApplicationUpdate(AppUpdateStatus);
 
-        // Compatibility summary for existing callers and the primary header chip.
-        Readiness = GameDiscovery.IsRunning() ? "Game running"
-            : _syncing && Busy ? SyncStatus
-            : !configurationReady ? "Configuration required"
-            : Connection == "Check failed" ? "Server unreachable"
-            : _syncFailed ? SyncStatus
-            : !manifestCurrent ? SyncStatus
-            : _offline ? SyncStatus
-            : planReady ? SyncStatus
-            : needsDownload ? "Updates required"
-            : SyncStatus;
+        ReadinessState = ReadinessLogic.Evaluate(
+            gameRunning,
+            _syncing && Busy,
+            configurationReady,
+            _syncFailed,
+            Connection == "Check failed",
+            _offline,
+            manifestCurrent,
+            planReady,
+            needsDownload,
+            dlcRequired);
+        Readiness = ReadinessLogic.Label(ReadinessState);
+        ReadinessTone = ReadinessLogic.Tone(ReadinessState);
+        ServerTone = ReadinessLogic.ServerTone(ServerStatus);
+        SyncTone = ReadinessLogic.SyncTone(SyncStatus);
+        DownloadTone = _syncing && Busy ? StatusTone.Busy : StatusTone.Neutral;
+        GameInstallTone = GameInstallStatus == "Game ready" ? StatusTone.Success
+            : GameInstallStatus.Contains("unavailable", StringComparison.OrdinalIgnoreCase)
+                || GameInstallStatus.Contains("inaccessible", StringComparison.OrdinalIgnoreCase)
+                ? StatusTone.Error : StatusTone.Warning;
+        ApplicationUpdateTone = AppStatuses.ApplicationUpdateTone(ApplicationUpdateStatus);
     }
 
     private async Task RunAsync(Func<CancellationToken, Task> action, bool serverWork = false)
@@ -544,11 +603,26 @@ public sealed partial class MainViewModel : ObservableObject
         RefreshModsEmpty();
     }
 
-    private void RefreshModsEmpty() => ModsEmpty = !Mods.Cast<object>().Any();
+    private void RefreshModsEmpty()
+    {
+        ModsEmpty = !Mods.Cast<object>().Any();
+        OnPropertyChanged(nameof(ModsEmptyTitle));
+        OnPropertyChanged(nameof(ModsEmptyDetail));
+        OnPropertyChanged(nameof(SelectedModDetail));
+    }
+
+    public string ModsEmptyTitle => _plan is null ? "No server comparison yet" : "No mods match this filter";
+    public string ModsEmptyDetail => _plan is null
+        ? "Check for updates to compare your local ZIPs with the server manifest."
+        : "Try Needs attention, clear the search, or choose All mods.";
+    public string SelectedModDetail => SelectedMod?.Detail ?? "";
+    partial void OnSelectedModChanged(ModComparison? value) => OnPropertyChanged(nameof(SelectedModDetail));
 
     private void RefreshTransferViews()
     {
         ActiveDownloads.Refresh();
+        PendingDownloads.Refresh();
+        FailedDownloads.Refresh();
         DownloadHistory.Refresh();
         ShowTransferProgress = Busy && (_syncing || Indeterminate || TotalProgress > 0
             || Transfers.Any(row => row is not null && IsActiveTransfer(row.Stage)));
@@ -556,6 +630,11 @@ public sealed partial class MainViewModel : ObservableObject
 
     private static bool IsActiveTransfer(string? stage) =>
         stage is "Downloading" or "Queued" or "Installing" or "Paused";
+
+    private static bool IsFailedTransfer(string? stage) =>
+        stage is "Individual download failed" or "Individual download unavailable" or "Cancelled" or "Failed"
+        || (stage?.Contains("failed", StringComparison.OrdinalIgnoreCase) == true
+            && stage is not ("Downloading" or "Queued" or "Installing" or "Paused"));
 
     private bool MatchesBackup(BackupRecord row) =>
         string.IsNullOrWhiteSpace(BackupSearch)
@@ -582,11 +661,18 @@ public sealed partial class MainViewModel : ObservableObject
 
     partial void OnSettingsCategoryChanged(string value)
     {
+        OnPropertyChanged(nameof(ShowSettingsGeneral));
+        OnPropertyChanged(nameof(ShowSettingsAppearance));
         OnPropertyChanged(nameof(ShowSettingsGame));
         OnPropertyChanged(nameof(ShowSettingsProfile));
         OnPropertyChanged(nameof(ShowSettingsMods));
         OnPropertyChanged(nameof(ShowSettingsServer));
+        OnPropertyChanged(nameof(ShowSettingsDownloads));
+        OnPropertyChanged(nameof(ShowSettingsSync));
+        OnPropertyChanged(nameof(ShowSettingsNotifications));
+        OnPropertyChanged(nameof(ShowSettingsUpdates));
         OnPropertyChanged(nameof(ShowSettingsAdvanced));
+        OnPropertyChanged(nameof(ShowSettingsDiagnostics));
     }
 
     partial void OnBannerKindChanged(string value)
@@ -623,6 +709,7 @@ public sealed partial class MainViewModel : ObservableObject
     private bool Matches(ModComparison row) => (string.IsNullOrWhiteSpace(Search) || row.Name.Contains(Search, StringComparison.OrdinalIgnoreCase)
         || row.FileName.Contains(Search, StringComparison.OrdinalIgnoreCase)) && (Filter switch
         {
+            "Needs attention" => row.NeedsAttention,
             "Missing" => row.Status == ModStatus.Missing,
             "Updates" => row.Status is ModStatus.Outdated or ModStatus.ChecksumMismatch or ModStatus.VersionMismatch,
             "Verified" => row.Status == ModStatus.UpToDate,
@@ -651,6 +738,9 @@ public sealed partial class MainViewModel : ObservableObject
         SetSnapshot(cached, false);
         Connection = "Offline · last successful check";
         LastCheck = cached.CheckedAt.LocalDateTime.ToString("g") + " (cached)";
+        RefreshFreshness(cached.CheckedAt, offline: true);
+        ServerLatency = "Unavailable";
+        NoteConnectionHistory($"Offline · cached {LastCheck}");
         if (_profile is { Error: null, ModsDirectory: not null })
         {
             var plan = await Task.Run(() => CreateSync().CompareSnapshotAsync(cached, token), token);
@@ -659,6 +749,23 @@ public sealed partial class MainViewModel : ObservableObject
         Message = "The server could not be reached. Showing the last successful check. Synchronization stays disabled until the server responds.";
         _log.Write("offline", "Server check failed. Cached manifest was shown.");
         return true;
+    }
+
+    private void RecordLatency(TimeSpan elapsed, bool live)
+    {
+        ServerLatency = live ? ServerFreshness.FormatLatency(elapsed) : "Unavailable";
+    }
+
+    private void RefreshFreshness(DateTimeOffset checkedAt, bool offline)
+    {
+        FeedFreshness = ServerFreshness.Label(checkedAt, offline: offline);
+        ServerDataStale = offline || ServerFreshness.IsStale(checkedAt);
+    }
+
+    private void NoteConnectionHistory(string entry)
+    {
+        ConnectionHistory.Insert(0, entry);
+        while (ConnectionHistory.Count > 12) ConnectionHistory.RemoveAt(ConnectionHistory.Count - 1);
     }
 
     private void UpdateGameVersionNote()
@@ -674,6 +781,16 @@ public sealed partial class MainViewModel : ObservableObject
     private bool HasFeedAccess() => _state.HasFeedAccess(_settings.Server);
     private void SendNotification(string title, string text)
     {
+        var key = title + "\n" + text;
+        var now = DateTimeOffset.UtcNow;
+        if (_notificationDedupe.TryGetValue(key, out var previous) && now - previous < TimeSpan.FromMinutes(10))
+            return;
+        _notificationDedupe[key] = now;
+        if (_notificationDedupe.Count > 64)
+        {
+            foreach (var stale in _notificationDedupe.Where(pair => now - pair.Value > TimeSpan.FromHours(1)).Select(pair => pair.Key).ToArray())
+                _notificationDedupe.Remove(stale);
+        }
         var kind = text.Contains("fail", StringComparison.OrdinalIgnoreCase)
             || text.Contains("unavailable", StringComparison.OrdinalIgnoreCase) ? "Warning" : "Info";
         ShowBanner(title, text, kind);

@@ -60,4 +60,12 @@ public static class AppStatuses
             || appUpdateStatus.Contains("refused", StringComparison.OrdinalIgnoreCase)
             ? "Application update check failed"
         : appUpdateStatus;
+
+    public static StatusTone ApplicationUpdateTone(string applicationUpdateStatus) => applicationUpdateStatus switch
+    {
+        "Application update available" => StatusTone.Warning,
+        "Application up to date" => StatusTone.Success,
+        "Application update check failed" => StatusTone.Error,
+        _ => StatusTone.Neutral
+    };
 }

@@ -4,7 +4,8 @@ using System.Text;
 
 namespace NanoFS25Updater.Core;
 
-public sealed record BackupRecord(string Id, string FileName, string Hash, DateTimeOffset CreatedAt, string Reason, long? Size = null)
+public sealed record BackupRecord(string Id, string FileName, string Hash, DateTimeOffset CreatedAt, string Reason, long? Size = null,
+    string Integrity = "Unchecked")
 {
     public string SizeLabel => ByteFormatter.Format(Size);
     public string CreatedAtLocal => CreatedAt.ToLocalTime().ToString("g");
@@ -54,7 +55,13 @@ public sealed class Synchronizer(IServerProvider server, TransferClient transfer
         return Comparison.Build(snapshot, mods, managed, platform?.Invoke());
     }
 
-    public async Task<SyncResult> SyncAsync(DownloadOptions options, IProgress<TransferProgress>? progress, CancellationToken token, bool allowReplacement = true)
+    public async Task<SyncResult> SyncAsync(
+        DownloadOptions options,
+        IProgress<TransferProgress>? progress,
+        CancellationToken token,
+        bool allowReplacement = true,
+        PackFallbackMode packFallback = PackFallbackMode.Allow,
+        Func<int, long?, CancellationToken, Task<bool>>? confirmPackFallback = null)
     {
         using var guard = Lock();
         RequireIdle();
@@ -70,10 +77,14 @@ public sealed class Synchronizer(IServerProvider server, TransferClient transfer
         var catalog = await server.GetDownloadsAsync(token);
         Directory.CreateDirectory(paths.Cache);
         var downloads = new System.Collections.Concurrent.ConcurrentDictionary<string, (string Path, LocalMod Mod)>(StringComparer.OrdinalIgnoreCase);
+        var failures = new System.Collections.Concurrent.ConcurrentBag<(string File, string Reason)>();
         int done = 0;
         int concurrency = Math.Clamp(options.Concurrency, 1, 6);
         if (options.LimitKiBPerSecond > 0) concurrency = Math.Min(concurrency, options.LimitKiBPerSecond);
-        var individualOptions = options with { LimitKiBPerSecond = options.LimitKiBPerSecond == 0 ? 0 : Math.Max(1, options.LimitKiBPerSecond / concurrency) };
+        // Shared token bucket keeps the global KiB/s cap accurate across concurrent workers.
+        var bandwidth = options.LimitKiBPerSecond > 0 ? new BandwidthGate(options.LimitKiBPerSecond) : null;
+        var ranges = new RangeCapability();
+        var downloadOptions = options with { LimitKiBPerSecond = 0 };
         foreach (var row in pending) progress?.Report(new(row.FileName, "Queued", Count: pending.Length));
         await Parallel.ForEachAsync(pending, new ParallelOptions { CancellationToken = token, MaxDegreeOfParallelism = concurrency },
             async (row, cancellation) =>
@@ -89,28 +100,53 @@ public sealed class Synchronizer(IServerProvider server, TransferClient transfer
                 }
                 catch (UpdaterException) { FileSafety.RejectLinks(destination); File.Delete(destination); }
             }
-            if (!catalog.Individuals.TryGetValue(row.FileName, out var uri) || !server.Profile.SameOrigin(uri)) return;
+            if (!catalog.Individuals.TryGetValue(row.FileName, out var uri) || !server.Profile.SameOrigin(uri))
+            {
+                failures.Add((row.FileName, "No individual download URL is published for this archive."));
+                progress?.Report(new(row.FileName, "Individual download unavailable"));
+                return;
+            }
             try
             {
                 log?.Invoke("download", $"Downloading {row.FileName}.");
-                await transfers.DownloadAsync(uri, destination, first.Fingerprint, ModInventory.MaxModBytes,
-                    individualOptions, progress, row.FileName, cancellation);
+                var resumeKey = TransferKeys.ForArchive(uri, row.Remote!.ServerHash, row.Remote.Size);
+                await transfers.DownloadAsync(uri, destination, resumeKey, ModInventory.MaxModBytes,
+                    downloadOptions, progress, row.FileName, cancellation, bandwidth: bandwidth, ranges: ranges);
                 downloads[row.FileName] = (destination, await ValidateAsync(destination, row.Remote!, cancellation));
                 progress?.Report(new(row.FileName, "Verified archive", Finished: Interlocked.Increment(ref done), Count: pending.Length));
             }
             catch (Exception ex) when (ex is IOException or UpdaterException)
             {
+                failures.Add((row.FileName, ex.Message));
                 progress?.Report(new(row.FileName, "Individual download failed"));
-                log?.Invoke("warning", "Individual download failed. Checking the complete pack fallback.");
+                log?.Invoke("warning", $"Individual download failed for {row.FileName}: {ex.Message}");
             }
         });
+        if (ranges.Supported == false)
+            log?.Invoke("download", "This origin does not support safe HTTP Range resume. Pause drains transfers; resume restarts incomplete archives.");
 
         var remaining = pending.Where(row => !downloads.ContainsKey(row.FileName)).ToArray();
+        bool usedPack = false;
         if (remaining.Length > 0)
         {
             if (catalog.Pack is null || !server.Profile.SameOrigin(catalog.Pack))
-                throw new UpdaterException("Some required archives are unavailable through the configured public download methods.");
+                throw new UpdaterException(DescribeUnavailable(remaining, failures));
+            long? remainingBytes = remaining.All(r => r.Remote?.Size is not null)
+                ? remaining.Sum(r => r.Remote!.Size!.Value) : null;
+            bool allowPack = packFallback switch
+            {
+                PackFallbackMode.Deny => false,
+                PackFallbackMode.Allow => true,
+                PackFallbackMode.Confirm => confirmPackFallback is null
+                    || await confirmPackFallback(remaining.Length, remainingBytes, token),
+                _ => true
+            };
+            if (!allowPack)
+                throw new UpdaterException(DescribeUnavailable(remaining, failures)
+                    + " The complete pack fallback was not used.");
+            log?.Invoke("download", $"Falling back to the complete pack for {remaining.Length} archive(s).");
             await FromPackAsync(first, catalog.Pack, remaining, options, downloads, progress, token);
+            usedPack = true;
         }
 
         // Check again before changing local state. Avoid installing files from a superseded snapshot.
@@ -142,7 +178,24 @@ public sealed class Synchronizer(IServerProvider server, TransferClient transfer
         var final = await BuildPlanAsync(latest, token);
         var changed = !latest.ManifestAvailable || latest.Fingerprint != first.Fingerprint;
         if (!changed) await JsonFile.WriteAsync(paths.LastSync, DateTimeOffset.UtcNow, token);
-        return new(final, installed, changed);
+        var failedNames = failures.Select(f => f.File).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+        return new(final, installed, changed, failedNames.Length == 0 ? null : failedNames, usedPack);
+    }
+
+    private static string DescribeUnavailable(
+        ModComparison[] remaining,
+        System.Collections.Concurrent.ConcurrentBag<(string File, string Reason)> failures)
+    {
+        var reasons = failures
+            .Where(f => remaining.Any(r => r.FileName.Equals(f.File, StringComparison.OrdinalIgnoreCase)))
+            .GroupBy(f => f.File, StringComparer.OrdinalIgnoreCase)
+            .Select(g => $"{g.Key}: {g.First().Reason}")
+            .Take(8)
+            .ToArray();
+        var detail = reasons.Length == 0
+            ? $"{remaining.Length} required archive(s) could not be downloaded individually."
+            : string.Join(" ", reasons);
+        return "Some required archives are unavailable through the configured public download methods. " + detail;
     }
 
     private async Task FromPackAsync(ServerSnapshot snapshot, Uri uri, ModComparison[] remaining, DownloadOptions options,
@@ -164,7 +217,9 @@ public sealed class Synchronizer(IServerProvider server, TransferClient transfer
                 progress?.Report(new("Complete mod pack", "Downloading full pack because individual files are unavailable"));
                 log?.Invoke("download", "Downloading the complete pack fallback.");
                 File.Delete(stamp);
-                await transfers.DownloadAsync(uri, pack, snapshot.Fingerprint, MaxPackBytes, options, progress, "Complete mod pack", token);
+                var packBandwidth = options.LimitKiBPerSecond > 0 ? new BandwidthGate(options.LimitKiBPerSecond) : null;
+                await transfers.DownloadAsync(uri, pack, snapshot.Fingerprint, MaxPackBytes,
+                    options with { LimitKiBPerSecond = 0 }, progress, "Complete mod pack", token, bandwidth: packBandwidth);
             }
 
             await using (var stream = new FileStream(pack, FileMode.Open, FileAccess.Read, FileShare.Read, 128 * 1024, true))
@@ -278,6 +333,54 @@ public sealed class Synchronizer(IServerProvider server, TransferClient transfer
             throw new UpdaterException("The selected backup is invalid.");
         await InstallAsync(record.FileName, Path.Combine(paths.Backups, record.Id + ".zip"), record.Hash, null, token);
         log?.Invoke("restore", $"Restored {record.FileName}.");
+    }
+
+    /// <summary>
+    /// Optionally remove backups older than the retention window. Retention days of 0 or less keeps everything.
+    /// Never deletes the newest backup for a given file name.
+    /// </summary>
+    public async Task<int> PruneBackupsAsync(int retentionDays, CancellationToken token)
+    {
+        if (retentionDays <= 0) return 0;
+        using var guard = Lock();
+        var records = await BackupsAsync(token);
+        var cutoff = DateTimeOffset.UtcNow.AddDays(-retentionDays);
+        var newestByFile = records
+            .GroupBy(r => r.FileName, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(g => g.Key, g => g.OrderByDescending(r => r.CreatedAt).First().Id, StringComparer.OrdinalIgnoreCase);
+        int removed = 0;
+        foreach (var record in records)
+        {
+            token.ThrowIfCancellationRequested();
+            if (record.CreatedAt >= cutoff) continue;
+            if (newestByFile.TryGetValue(record.FileName, out var keep) && keep == record.Id) continue;
+            var zip = Path.Combine(paths.Backups, record.Id + ".zip");
+            var meta = Path.Combine(paths.Backups, record.Id + ".json");
+            FileSafety.RejectLinks(zip);
+            FileSafety.RejectLinks(meta);
+            File.Delete(zip);
+            File.Delete(meta);
+            removed++;
+            log?.Invoke("archive", $"Pruned backup {record.FileName} ({record.Id}).");
+        }
+        return removed;
+    }
+
+    public async Task<string> VerifyBackupAsync(BackupRecord record, CancellationToken token)
+    {
+        if (!Guid.TryParseExact(record.Id, "N", out _) || !FileSafety.IsModFile(record.FileName))
+            return "Invalid";
+        var zip = Path.Combine(paths.Backups, record.Id + ".zip");
+        FileSafety.RejectLinks(zip);
+        if (!File.Exists(zip)) return "Missing";
+        try
+        {
+            return await ModInventory.Sha256Async(zip, token) == record.Hash ? "Verified" : "Checksum mismatch";
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or UpdaterException)
+        {
+            return "Unreadable";
+        }
     }
 
     private async Task<bool> InstallAsync(string name, string source, string sha, string? expectedInstalled, CancellationToken token,

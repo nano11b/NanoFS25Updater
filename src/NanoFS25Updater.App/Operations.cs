@@ -2,6 +2,7 @@ using System;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text;
 using System.Threading;
@@ -36,7 +37,18 @@ public sealed partial class MainViewModel
                 }
                 var sync = CreateSync();
                 var progress = new Progress<TransferProgress>(UpdateTransfer);
-                var result = await Task.Run(() => sync.SyncAsync(_settings.Download, progress, token), token);
+                var result = await Task.Run(() => sync.SyncAsync(
+                    _settings.Download,
+                    progress,
+                    token,
+                    packFallback: PackFallbackMode.Confirm,
+                    confirmPackFallback: async (count, bytes, _) =>
+                    {
+                        var size = bytes is null ? "an unknown size" : ByteFormatter.Format(bytes);
+                        return await Application.Current.Dispatcher.InvokeAsync(() => Confirm(
+                            $"{count} archive(s) could not be downloaded individually. Download the complete server pack ({size}) as a fallback?",
+                            "Complete pack fallback"));
+                    }), token);
                 SetSnapshot(result.Plan.Server, true);
                 await SaveManifestAsync(result.Plan.Server, token);
                 SetPlan(result.Plan);
@@ -44,6 +56,7 @@ public sealed partial class MainViewModel
                 LastSync = last == default ? "Never" : last.LocalDateTime.ToString("g");
                 TransferSummary = result.ServerChanged ? "Server changed. Review the new requirements."
                     : result.Installed == 0 ? "No files needed replacement" : $"{result.Installed} archives installed or updated";
+                if (result.UsedPackFallback) TransferSummary += " · complete pack used";
                 Message = result.ServerChanged ? "Server mods changed during synchronization. Run another pass."
                     : result.Plan.Ready ? "Synchronization complete. Ready to play."
                     : "Synchronization finished. Review remaining verification or platform DLC.";
@@ -61,6 +74,8 @@ public sealed partial class MainViewModel
         if (!_syncing) return;
         _paused = true;
         _work?.Cancel();
+        // Without origin Range + strong ETag support, pause drains workers; resume restarts incomplete archives.
+        Message = "Pausing downloads… Incomplete transfers restart unless the origin supports safe HTTP Range resume.";
     }
     [RelayCommand] private Task ResumeAsync() => SyncAsync();
 
@@ -134,7 +149,7 @@ public sealed partial class MainViewModel
         var index = Transfers.IndexOf(Transfers.FirstOrDefault(row => row.Name == progress.Name)!);
         var amount = progress.Bytes == 0 ? "—" : $"{Bytes(progress.Bytes)} / {Bytes(progress.Total)}";
         var speed = progress.Speed <= 0 ? "—" : Bytes((long)progress.Speed) + "/s";
-        var eta = progress.Remaining?.ToString(@"hh\:mm\:ss") ?? "—";
+        var eta = FormatEta(progress.Remaining);
         double percent = progress.Total > 0 ? 100.0 * progress.Bytes / progress.Total.Value : progress.Stage is "Installed" or "Downloaded" ? 100 : 0;
         var row = new DownloadRow(progress.Name, progress.Stage, amount, speed, eta, percent);
         if (index < 0) Transfers.Add(row);
@@ -145,10 +160,24 @@ public sealed partial class MainViewModel
             : progress.Count > 0 ? 100.0 * progress.Finished / progress.Count : percent;
         Indeterminate = active.Any(item => item.Total is null);
         TransferRevision++;
-        TransferSummary = active.Length > 0 ? $"{active.Length} downloading · {Bytes((long)active.Sum(item => item.Speed))}/s"
+        var aggregateSpeed = active.Sum(item => item.Speed);
+        var remainingBytes = active.Where(item => item.Total is not null).Sum(item => Math.Max(0, item.Total!.Value - item.Bytes));
+        var aggregateEta = aggregateSpeed > 0 && remainingBytes > 0
+            ? FormatEta(TimeSpan.FromSeconds(Math.Min(remainingBytes / aggregateSpeed, TimeSpan.MaxValue.TotalSeconds / 2)))
+            : null;
+        TransferSummary = active.Length > 0
+            ? $"{active.Length} downloading · {Bytes((long)aggregateSpeed)}/s"
+                + (aggregateEta is null ? "" : $" · ETA {aggregateEta}")
             : $"{progress.Stage} · {progress.Name}";
         RefreshTransferViews();
         SetReadiness();
+    }
+
+    private static string FormatEta(TimeSpan? remaining)
+    {
+        if (remaining is not { } eta || eta < TimeSpan.Zero) return "—";
+        if (eta.TotalHours >= 24) return $"{(int)eta.TotalHours}:{eta.Minutes:00}:{eta.Seconds:00}";
+        return eta.ToString(@"hh\:mm\:ss");
     }
 
     [RelayCommand] private Task ArchiveRowAsync(ModComparison? row)
@@ -193,6 +222,11 @@ public sealed partial class MainViewModel
         }
         var sync = CreateSync();
         _backupsFolder = sync.Paths.Backups;
+        if (_settings.BackupRetentionDays > 0)
+        {
+            var pruned = await sync.PruneBackupsAsync(_settings.BackupRetentionDays, token);
+            if (pruned > 0) _log.Write("archive", $"Pruned {pruned} backup(s) under the retention policy.");
+        }
         foreach (var item in await sync.BackupsAsync(token))
         {
             long? size = null;
@@ -202,9 +236,22 @@ public sealed partial class MainViewModel
                 if (File.Exists(zip)) size = new FileInfo(zip).Length;
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
-            Backups.Add(item with { Size = size });
+            var integrity = await sync.VerifyBackupAsync(item, token);
+            Backups.Add(item with { Size = size, Integrity = integrity });
         }
         RefreshBackupViews();
+    });
+
+    [RelayCommand] private Task VerifySelectedBackupAsync() => RunAsync(async token =>
+    {
+        if (SelectedBackup is not { } backup) { Message = "Select a backup to verify."; return; }
+        var sync = CreateSync();
+        var integrity = await sync.VerifyBackupAsync(backup, token);
+        var index = Backups.IndexOf(backup);
+        if (index >= 0) Backups[index] = backup with { Integrity = integrity };
+        SelectedBackup = Backups.ElementAtOrDefault(index) ?? backup with { Integrity = integrity };
+        RefreshBackupViews();
+        Message = $"{backup.FileName}: {integrity}.";
     });
 
     [RelayCommand] private async Task RestoreAsync()
@@ -241,13 +288,15 @@ public sealed partial class MainViewModel
         if (_game is null) { Navigate("Settings"); Message = "Select your Farming Simulator 25 installation first."; return; }
         if ((_plan?.Ready != true || _plan.Server.Fingerprint != _snapshot?.Fingerprint || Connection != "Feed responding"
             || DateTimeOffset.UtcNow - _plan.Server.CheckedAt > TimeSpan.FromMinutes(15))
-            && !Confirm("Readiness is incomplete. Launch Farming Simulator 25 anyway?", "Launch Farming Simulator 25")) return;
+            && !Confirm("Readiness is incomplete. Launch Farming Simulator 25 and join anyway?", "Join Server")) return;
         await RunAsync(_ =>
         {
             if (_profile is { Error: null, ModsDirectory: not null })
                 CreateSync().WithModsLock(() => GameDiscovery.Launch(_game, _profile));
             else GameDiscovery.Launch(_game, _profile);
-            Message = $"In Multiplayer → Join Game, search for {ServerName}.";
+            try { Clipboard.SetText(ServerName); }
+            catch (Exception ex) when (ex is ExternalException or InvalidOperationException) { }
+            Message = $"Game launched. Server name copied — in Multiplayer → Join Game, paste or search for {ServerName}.";
             return Task.CompletedTask;
         });
     }

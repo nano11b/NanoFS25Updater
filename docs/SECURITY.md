@@ -4,13 +4,15 @@ The updater runs as the current Windows user. It requires write access only to t
 
 ## Network and data
 
-- The initial server uses HTTP. A checksum from the same connection verifies agreement with the feed but cannot authenticate the publisher or protect against an active network attacker. Use HTTPS with a valid certificate when the host supports it.
-- Endpoint configuration rejects embedded credentials and mismatched origins. Mod transfers reject redirects. Public individual ZIPs must be under the configured server origin and its published mod directory.
+- Many dedicated-server feeds (including Impulse 101 mod downloads) still use **HTTP**. Archive checksums (GIANTS-MD5 / SHA-256) confirm that the bytes match the feed, but they **do not** authenticate the publisher or protect against an active network attacker on the path. Prefer HTTPS with certificate validation when the host supports it. The UI transport label distinguishes HTTPS status feeds from HTTP download origins.
+- TLS certificate validation is never disabled. Application-update downloads require HTTPS, refuse credentials in URLs, and only follow a short allow-list of same-origin or GitHub release-asset redirects.
+- Endpoint configuration rejects embedded credentials and mismatched origins. Mod transfers do not auto-follow redirects. Public individual ZIPs must be under the configured server origin and its published mod directory.
+- HTTP Range resume is used only with a strong ETag and a validated 206 response. When an origin ignores Range, partial `.part` files are drained so pause/resume cannot pretend continuation is safe.
 - XML input is size-limited with DTD processing disabled and no external resolver. Public ZIP metadata, expansion, inner payload CRC, version, checksums, path traversal, duplicates, and reparse points are checked. The outer pack is read as a container, and inner mod ZIPs are stored byte-for-byte. A valid mod can still include scripts that FS25 will run. Only sync from a server you trust.
-- User-provided code is protected at rest with Windows DPAPI. Logs and support archives intentionally omit raw server URLs, code values, local directory paths, player names and savegames. The code is not distributed in the packages.
+- User-provided feed codes are protected at rest with Windows DPAPI and scoped per server profile. Logs, diagnostics exports, and profile export JSON intentionally omit feed codes, credentials, raw private URLs, and absolute personal directory paths where possible. Player names and savegame contents are never collected.
 - Generated file paths stay inside the selected directory. Executable version data is read from the detected game file and is not executed.
 - Unreadable settings are preserved beside the settings file and replaced with defaults. Out-of-range stored intervals and download limits are restored to their defaults when settings are loaded.
-- No analytics or advertising are enabled. Optional automatic downloading, startup, and tray behavior are controlled by the user.
+- No analytics or advertising are enabled. Optional automatic downloading, startup, and tray behavior are controlled by the user. Automatic synchronization remains opt-in and requires a live check, free disk space, completed setup, and a closed game.
 
 ## Application updates
 

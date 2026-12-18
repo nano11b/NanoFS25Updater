@@ -11,7 +11,7 @@
 | Additional profiles detected | Select the exact user-data folder or gameSettings.xml that FS25 uses. Configure custom profile launch options in your game platform if applicable. |
 | Stats fail or server appears unavailable | Confirm the server origin, read-only feed code, hosting status, and network reachability. |
 | Checksum differs with the same version | Use the exact server ZIP. If it keeps failing, ask the administrator to verify the public ZIP and current active manifest agree. |
-| Update stalls or needs a full pack | Check both storage locations for free space. Pause or cancel if needed. The real HTTP host did not grant ranges in the development probe, so resuming can restart a transfer. |
+| Update stalls or needs a full pack | Check both storage locations for free space. Pause or cancel if needed. When individual ZIPs fail, the desktop app asks before downloading the complete pack. Many HTTP hosts do not grant safe Range resume, so Pause drains workers and Resume may restart incomplete archives. |
 | Platform DLC appears in Mod Manager | Install or enable the appropriate licensed DLC through your platform. Run FS25 once after installation so its local log records the DLC version and hash. |
 | Game still reports missing mods | Check that FS25 and the updater use the same profile. Check the mod version, local game version, DLC, and server browser filters. |
 | Need to reverse a replacement | Close the game, open Backups, select a ZIP and choose Restore. |

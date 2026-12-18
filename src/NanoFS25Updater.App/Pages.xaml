@@ -12,16 +12,27 @@
         <TextBlock Text="{Binding ServerName}" Foreground="#FFFFFF" FontSize="34" FontWeight="SemiBold" Margin="0,0,0,3"/>
         <TextBlock Text="{Binding MapName}" Foreground="#E0EADB" FontSize="15" Margin="0,0,0,13"/>
         <WrapPanel>
-          <Button Content="Synchronize Server Mods" Command="{Binding SyncCommand}" Margin="0,0,8,7" Style="{StaticResource HeroAction}"/>
-          <Button Content="Launch Farming Simulator 25" Command="{Binding LaunchCommand}" Margin="0,0,8,7" Style="{StaticResource Secondary}"/>
+          <Button Content="Synchronize Server Mods" Command="{Binding SyncCommand}" Margin="0,0,8,7" Style="{StaticResource HeroAction}" IsEnabled="{Binding SettingsActionsEnabled}"/>
+          <Button Content="Join Server" Command="{Binding LaunchCommand}" Margin="0,0,8,7" Style="{StaticResource Secondary}" IsEnabled="{Binding SettingsActionsEnabled}" ToolTip="Launch FS25 and copy the live server name for Multiplayer → Join Game"/>
+          <Button Content="Open Mods Folder" Command="{Binding OpenLocationCommand}" CommandParameter="mods" Margin="0,0,8,7" Style="{StaticResource Secondary}" IsEnabled="{Binding CanOpenMods}"/>
         </WrapPanel>
     </StackPanel>
 </Border>
+    <Border Style="{StaticResource Card}" Margin="0,12,0,0" Padding="14,12">
+      <DockPanel LastChildFill="True">
+        <Ellipse DockPanel.Dock="Left" Height="10" Width="10" Margin="0,0,10,0" VerticalAlignment="Center" Fill="{Binding ReadinessTone, Converter={StaticResource ToneBrush}}"/>
+        <TextBlock DockPanel.Dock="Right" Text="{Binding ApplicationUpdateStatus}" Style="{StaticResource Subtle}" Margin="12,0,0,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+        <StackPanel>
+          <TextBlock Text="{Binding Readiness}" FontWeight="SemiBold" FontSize="16"/>
+          <TextBlock Text="{Binding ChangeSummary}" Style="{StaticResource Subtle}" Margin="0,3,0,0"/>
+        </StackPanel>
+      </DockPanel>
+    </Border>
     <Border Style="{StaticResource WarningBanner}" Margin="0,12,0,0" Visibility="{Binding GameVersionNote, Converter={StaticResource NonEmpty}}">
       <TextBlock Text="{Binding GameVersionNote}" TextWrapping="Wrap"/>
     </Border>
     <DockPanel Margin="0,15,0,6">
-      <Button DockPanel.Dock="Right" Content="Check for Updates" Command="{Binding CheckCommand}" Margin="10,0,0,4"/>
+      <Button DockPanel.Dock="Right" Content="Check for Updates" Command="{Binding CheckCommand}" Margin="10,0,0,4" IsEnabled="{Binding SettingsActionsEnabled}"/>
       <TextBlock Style="{StaticResource Section}" Text="Mod readiness" VerticalAlignment="Center"/>
     </DockPanel>
     <Border Style="{StaticResource Card}" Margin="0,0,0,12" Padding="13,12"><UniformGrid Columns="4" Rows="1">
@@ -58,6 +69,8 @@
         <Grid Margin="0,4,0,4"><Grid.ColumnDefinitions><ColumnDefinition Width="120"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions><TextBlock Text="Installed game" Style="{StaticResource Subtle}" /> <TextBlock Text="{Binding LocalGameVersion}"  Grid.Column="1" FontSize="13" FontWeight="SemiBold"/></Grid>
         <Grid Margin="0,4,0,4"><Grid.ColumnDefinitions><ColumnDefinition Width="120"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions><TextBlock Text="Game installation" Style="{StaticResource Subtle}" /> <TextBlock Text="{Binding LocalGame}"  Grid.Column="1" FontSize="13" FontWeight="SemiBold"/></Grid>
         <Grid Margin="0,4,0,4"><Grid.ColumnDefinitions><ColumnDefinition Width="120"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions><TextBlock Text="Last server check" Style="{StaticResource Subtle}" /> <TextBlock Text="{Binding LastCheck}"  Grid.Column="1" FontSize="13" FontWeight="SemiBold"/></Grid>
+        <Grid Margin="0,4,0,4"><Grid.ColumnDefinitions><ColumnDefinition Width="120"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions><TextBlock Text="Feed freshness" Style="{StaticResource Subtle}" /> <TextBlock Text="{Binding FeedFreshness}"  Grid.Column="1" FontSize="13" FontWeight="SemiBold"/></Grid>
+        <Grid Margin="0,4,0,4"><Grid.ColumnDefinitions><ColumnDefinition Width="120"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions><TextBlock Text="Latency" Style="{StaticResource Subtle}" /> <TextBlock Text="{Binding ServerLatency}"  Grid.Column="1" FontSize="13" FontWeight="SemiBold"/></Grid>
         <Grid Margin="0,4,0,4"><Grid.ColumnDefinitions><ColumnDefinition Width="120"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions><TextBlock Text="Last sync" Style="{StaticResource Subtle}" /> <TextBlock Text="{Binding LastSync}"  Grid.Column="1" FontSize="13" FontWeight="SemiBold"/></Grid>
       </StackPanel></Border>
     </Grid>
@@ -90,12 +103,25 @@
     <Border Style="{StaticResource StatusBadge}" HorizontalAlignment="Left" Margin="0,0,0,10" Padding="10,4">
       <TextBlock Text="{Binding Connection}" Style="{StaticResource StatusBadgeText}"/>
     </Border>
+    <Border Style="{StaticResource WarningBanner}" Margin="0,0,0,10" Visibility="{Binding ServerDataStale, Converter={StaticResource Visible}}">
+      <TextBlock Text="Server details may be stale or cached. Refresh before synchronizing or joining." TextWrapping="Wrap"/>
+    </Border>
     <Grid Margin="0,4,0,4"><Grid.ColumnDefinitions><ColumnDefinition Width="120"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions><TextBlock Text="Last checked" Style="{StaticResource Subtle}" /> <TextBlock Text="{Binding LastCheck}"  Grid.Column="1" FontSize="13" FontWeight="SemiBold"/></Grid>
+    <Grid Margin="0,4,0,4"><Grid.ColumnDefinitions><ColumnDefinition Width="120"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions><TextBlock Text="Freshness" Style="{StaticResource Subtle}" /> <TextBlock Text="{Binding FeedFreshness}"  Grid.Column="1" FontSize="13" FontWeight="SemiBold"/></Grid>
+    <Grid Margin="0,4,0,4"><Grid.ColumnDefinitions><ColumnDefinition Width="120"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions><TextBlock Text="Latency" Style="{StaticResource Subtle}" /> <TextBlock Text="{Binding ServerLatency}"  Grid.Column="1" FontSize="13" FontWeight="SemiBold"/></Grid>
     <TextBlock Text="{Binding ServerCapability}" Style="{StaticResource Subtle}" Margin="0,10,0,10"/>
     <WrapPanel>
       <Button Content="Check server status" Command="{Binding CheckServerCommand}" Margin="0,0,8,7" Style="{StaticResource Primary}"/>
       <Button Content="Server settings" Command="{Binding NavigateCommand}" Margin="0,0,8,7" Style="{StaticResource Secondary}" CommandParameter="Settings"/>
     </WrapPanel>
+    <TextBlock Text="Recent checks" Style="{StaticResource Subtle}" FontWeight="SemiBold" Margin="0,12,0,6"/>
+    <ItemsControl ItemsSource="{Binding ConnectionHistory}">
+      <ItemsControl.ItemTemplate>
+        <DataTemplate>
+          <TextBlock Text="{Binding}" Style="{StaticResource Subtle}" Margin="0,2,0,2"/>
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
   </StackPanel></Border>
   <Border Style="{StaticResource Card}" Margin="0,0,0,12"><StackPanel>
     <TextBlock Text="Versions" Style="{StaticResource Section}" Margin="0,0,0,10"/>
@@ -123,11 +149,21 @@
     </WrapPanel><WrapPanel><Button Content="Archive selected" Command="{Binding ArchiveCommand}" Margin="0,0,8,7" /><Button Content="Archive retired" Command="{Binding ArchiveCommand}" Margin="0,0,8,7" CommandParameter="Retired"/><Button Content="Archive all unrelated" Command="{Binding ArchiveCommand}" Margin="0,0,8,7" CommandParameter="Exact"/></WrapPanel><TextBlock Text="Archive actions create recoverable backups. Platform DLC is managed through your game platform." Style="{StaticResource Subtle}" Margin="0,1,0,10"/>
     <Border Style="{StaticResource EmptyState}" Margin="0,0,0,10" Visibility="{Binding ModsEmpty, Converter={StaticResource Visible}}">
       <StackPanel>
-        <TextBlock Text="No mods match this filter" Style="{StaticResource EmptyStateTitle}"/>
-        <TextBlock Text="Check for updates or clear the search to see the full inventory." Style="{StaticResource Subtle}" Margin="0,4,0,0"/>
+        <TextBlock Text="{Binding ModsEmptyTitle}" Style="{StaticResource EmptyStateTitle}"/>
+        <TextBlock Text="{Binding ModsEmptyDetail}" Style="{StaticResource Subtle}" Margin="0,4,0,0"/>
       </StackPanel>
     </Border>
-</StackPanel><DataGrid ItemsSource="{Binding Mods}" SelectedItem="{Binding SelectedMod}" Tag="{Binding}" AutomationProperties.Name="Server and local mod inventory">
+</StackPanel>
+    <DockPanel>
+      <Border DockPanel.Dock="Bottom" Style="{StaticResource Card}" Margin="0,10,0,0" Padding="14,10"
+              Visibility="{Binding SelectedModDetail, Converter={StaticResource NonEmpty}}">
+        <StackPanel>
+          <TextBlock Text="Mod details" FontWeight="SemiBold" Margin="0,0,0,4"/>
+          <TextBlock Text="{Binding SelectedModDetail}" Style="{StaticResource Subtle}" TextWrapping="Wrap"/>
+        </StackPanel>
+      </Border>
+      <DataGrid ItemsSource="{Binding Mods}" SelectedItem="{Binding SelectedMod}" Tag="{Binding}"
+                SelectionMode="Extended" AutomationProperties.Name="Server and local mod inventory">
        <DataGrid.ContextMenu><ContextMenu DataContext="{Binding PlacementTarget.Tag, RelativeSource={RelativeSource Self}}">
           <MenuItem Header="Archive selected ZIP" Command="{Binding ArchiveCommand}"/><MenuItem Header="Verify ZIPs" Command="{Binding VerifyCommand}"/>
        </ContextMenu></DataGrid.ContextMenu>
@@ -146,9 +182,10 @@
                   Command="{Binding DataContext.ArchiveRowCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}" CommandParameter="{Binding}"/>
        </DataTemplate></DataGridTemplateColumn.CellTemplate></DataGridTemplateColumn>
        </DataGrid.Columns>
-    </DataGrid></DockPanel></DataTemplate>
+    </DataGrid>
+    </DockPanel></DockPanel></DataTemplate>
 <DataTemplate x:Key="DownloadsPage"><ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"><StackPanel Margin="24,20,24,25">
-  <TextBlock Text="Active transfers stay separate from completed and failed history." Style="{StaticResource PageDescription}" Margin="0,0,0,10"/>
+  <TextBlock Text="Queued, active, failed, and completed transfers for the current synchronization session." Style="{StaticResource PageDescription}" Margin="0,0,0,10"/>
   <WrapPanel>
     <Button Content="Pause" Command="{Binding PauseCommand}" Margin="0,0,8,7" Style="{StaticResource Secondary}"/>
     <Button Content="Resume or retry" Command="{Binding ResumeCommand}" Margin="0,0,8,7" Style="{StaticResource Primary}"/>
@@ -158,19 +195,41 @@
   <TextBlock Text="{Binding TransferSummary}" Style="{StaticResource Subtle}" Margin="0,4,0,8"/>
   <ProgressBar Value="{Binding TotalProgress}" IsIndeterminate="{Binding Indeterminate}" Margin="0,0,0,16" Visibility="{Binding ShowTransferProgress, Converter={StaticResource Visible}}"/>
   <TextBlock Text="Active" Style="{StaticResource Section}" Margin="0,0,0,8"/>
-  <DataGrid ItemsSource="{Binding ActiveDownloads}" MaxHeight="220" Margin="0,0,0,16" AutomationProperties.Name="Active downloads">
+  <DataGrid ItemsSource="{Binding ActiveDownloads}" MaxHeight="180" Margin="0,0,0,14" AutomationProperties.Name="Active downloads">
     <DataGrid.Columns>
       <DataGridTextColumn Header="Download" Binding="{Binding Name}" Width="2*"/>
       <DataGridTextColumn Header="Stage" Binding="{Binding Stage}" Width="*"/>
       <DataGridTextColumn Header="Transferred" Binding="{Binding Transfer}" Width="130"/>
       <DataGridTextColumn Header="Speed" Binding="{Binding Speed}" Width="100"/>
-      <DataGridTextColumn Header="ETA" Binding="{Binding Eta}" Width="80"/>
+      <DataGridTextColumn Header="ETA" Binding="{Binding Eta}" Width="90"/>
+      <DataGridTemplateColumn Header="Progress" Width="110">
+        <DataGridTemplateColumn.CellTemplate>
+          <DataTemplate>
+            <ProgressBar Minimum="0" Maximum="100" Value="{Binding Progress}" Height="8" Margin="4,0"/>
+          </DataTemplate>
+        </DataGridTemplateColumn.CellTemplate>
+      </DataGridTemplateColumn>
+    </DataGrid.Columns>
+  </DataGrid>
+  <TextBlock Text="Pending" Style="{StaticResource Section}" Margin="0,0,0,8"/>
+  <DataGrid ItemsSource="{Binding PendingDownloads}" MaxHeight="140" Margin="0,0,0,14" AutomationProperties.Name="Pending downloads">
+    <DataGrid.Columns>
+      <DataGridTextColumn Header="Download" Binding="{Binding Name}" Width="2*"/>
+      <DataGridTextColumn Header="Stage" Binding="{Binding Stage}" Width="*"/>
+    </DataGrid.Columns>
+  </DataGrid>
+  <TextBlock Text="Failed" Style="{StaticResource Section}" Margin="0,0,0,8"/>
+  <DataGrid ItemsSource="{Binding FailedDownloads}" MaxHeight="140" Margin="0,0,0,14" AutomationProperties.Name="Failed downloads">
+    <DataGrid.Columns>
+      <DataGridTextColumn Header="Download" Binding="{Binding Name}" Width="2*"/>
+      <DataGridTextColumn Header="Stage" Binding="{Binding Stage}" Width="*"/>
+      <DataGridTextColumn Header="Transferred" Binding="{Binding Transfer}" Width="130"/>
     </DataGrid.Columns>
   </DataGrid>
   <DockPanel Margin="0,0,0,8">
-    <TextBlock Text="History" Style="{StaticResource Section}" VerticalAlignment="Center"/>
+    <TextBlock Text="Completed" Style="{StaticResource Section}" VerticalAlignment="Center"/>
   </DockPanel>
-  <DataGrid ItemsSource="{Binding DownloadHistory}" MinHeight="160" AutomationProperties.Name="Download history">
+  <DataGrid ItemsSource="{Binding DownloadHistory}" MinHeight="140" AutomationProperties.Name="Download history">
     <DataGrid.Columns>
       <DataGridTextColumn Header="Download" Binding="{Binding Name}" Width="2*"/>
       <DataGridTextColumn Header="Stage" Binding="{Binding Stage}" Width="*"/>
@@ -185,18 +244,19 @@
     <WrapPanel>
       <TextBox Width="220" Style="{StaticResource SearchField}" Text="{Binding BackupSearch, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Search backups" Margin="0,0,8,7"/>
       <Button Content="Restore selected" Command="{Binding RestoreCommand}" Margin="0,0,8,7" Style="{StaticResource Primary}"/>
+      <Button Content="Verify selected" Command="{Binding VerifySelectedBackupCommand}" Margin="0,0,8,7" Style="{StaticResource Secondary}"/>
       <Button Content="Refresh" Command="{Binding LoadBackupsCommand}" Margin="0,0,8,7" Style="{StaticResource Secondary}"/>
       <Button Content="Open backups folder" Command="{Binding OpenLocationCommand}" CommandParameter="backups" Margin="0,0,8,7"/>
     </WrapPanel>
     <TextBlock Text="{Binding BackupSummary}" Style="{StaticResource Subtle}" Margin="0,2,0,8"/>
-    <TextBlock Text="Restoring a ZIP creates a backup of the file it replaces." Style="{StaticResource Subtle}" Margin="0,0,0,10"/>
+    <TextBlock Text="Restoring a ZIP creates a backup of the file it replaces. Retention pruning is opt-in in Settings." Style="{StaticResource Subtle}" Margin="0,0,0,10"/>
     <Border Style="{StaticResource EmptyState}" Margin="0,0,0,10" Visibility="{Binding BackupsEmpty, Converter={StaticResource Visible}}">
       <StackPanel>
         <TextBlock Text="No backups match this search" Style="{StaticResource EmptyStateTitle}"/>
         <TextBlock Text="Archive or replace a mod to create a recoverable backup." Style="{StaticResource Subtle}" Margin="0,4,0,0"/>
       </StackPanel>
     </Border>
-</StackPanel><DataGrid ItemsSource="{Binding FilteredBackups}" SelectedItem="{Binding SelectedBackup}" AutomationProperties.Name="Mod backups"><DataGrid.Columns><DataGridTextColumn Header="Filename" Binding="{Binding FileName}" Width="3*"/><DataGridTextColumn Header="Reason" Binding="{Binding Reason}" Width="*"/><DataGridTextColumn Header="Size" Binding="{Binding SizeLabel}" Width="90"/><DataGridTextColumn Header="Created" Binding="{Binding CreatedAtLocal}" Width="160"/></DataGrid.Columns></DataGrid></DockPanel></DataTemplate>
+</StackPanel><DataGrid ItemsSource="{Binding FilteredBackups}" SelectedItem="{Binding SelectedBackup}" AutomationProperties.Name="Mod backups"><DataGrid.Columns><DataGridTextColumn Header="Filename" Binding="{Binding FileName}" Width="2*"/><DataGridTextColumn Header="Reason" Binding="{Binding Reason}" Width="*"/><DataGridTextColumn Header="Integrity" Binding="{Binding Integrity}" Width="120"/><DataGridTextColumn Header="Size" Binding="{Binding SizeLabel}" Width="90"/><DataGridTextColumn Header="Created" Binding="{Binding CreatedAtLocal}" Width="160"/></DataGrid.Columns></DataGrid></DockPanel></DataTemplate>
 <DataTemplate x:Key="ActivityPage"><DockPanel Margin="24,20,24,25"><StackPanel DockPanel.Dock="Top">
     <TextBlock Text="Recent updater events with local timestamps." Style="{StaticResource PageDescription}" Margin="0,0,0,10"/>
     <WrapPanel>
@@ -215,7 +275,7 @@
 </StackPanel><DataGrid ItemsSource="{Binding FilteredActivity}" AutomationProperties.Name="Updater activity log"><DataGrid.Columns><DataGridTextColumn Header="Time" Binding="{Binding Time, StringFormat=g}" Width="160"/><DataGridTextColumn Header="Event" Binding="{Binding Category}" Width="115"/><DataGridTextColumn Header="Details" Binding="{Binding Message}" Width="*"/></DataGrid.Columns></DataGrid></DockPanel></DataTemplate>
 <DataTemplate x:Key="SettingsPage"><ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"><StackPanel Margin="24,16,24,22">
   <StackPanel Margin="0,0,0,2">
-    <TextBlock Text="Game folders, server connection, and updater behavior." Style="{StaticResource PageDescription}"/>
+    <TextBlock Text="Game folders, server profiles, downloads, and updater behavior." Style="{StaticResource PageDescription}"/>
     <TextBlock Text="Unsaved changes" Foreground="{DynamicResource Gold}" FontWeight="SemiBold" FontSize="12" Margin="0,3,0,0" Visibility="{Binding HasUnsavedSettings, Converter={StaticResource Visible}}"/>
     <WrapPanel Margin="0,8,0,0">
       <Button Content="Save Changes" Command="{Binding SaveCommand}" Margin="0,0,8,7" Style="{StaticResource Primary}" ToolTip="Save the current settings" ToolTipService.ShowOnDisabled="True" AutomationProperties.Name="Save Changes"/>
@@ -230,6 +290,27 @@
     </ItemsControl>
   </StackPanel>
   <TextBlock Text="{Binding SettingsStatus}" Style="{StaticResource SettingsStatus}" AutomationProperties.LiveSetting="Polite"/>
+
+  <Border Style="{StaticResource Card}" Margin="0,0,0,12" Padding="16,14" Visibility="{Binding ShowSettingsGeneral, Converter={StaticResource Visible}}"><StackPanel>
+    <TextBlock Text="General" Style="{StaticResource Section}" Margin="0,0,0,8"/>
+    <TextBlock Text="Startup and everyday updater behavior." Style="{StaticResource Subtle}" Margin="0,0,0,8"/>
+    <WrapPanel>
+      <CheckBox Content="Start with Windows" IsChecked="{Binding Startup}" Margin="0,0,12,8"/>
+      <CheckBox Content="Enable notification area icon" IsChecked="{Binding Tray}" Margin="0,0,12,8"/>
+      <CheckBox Content="Minimize or close to tray" IsChecked="{Binding MinimizeToTray}" Margin="0,0,12,8"/>
+    </WrapPanel>
+    <WrapPanel>
+      <Button Content="Open app data" Command="{Binding OpenLocationCommand}" CommandParameter="data" Margin="0,0,8,7" ToolTip="Open the updater's application data folder"/>
+      <Button Content="Open Activity" Command="{Binding NavigateCommand}" CommandParameter="Activity" Margin="0,0,8,7" ToolTip="Open the activity log"/>
+    </WrapPanel>
+  </StackPanel></Border>
+
+  <Border Style="{StaticResource Card}" Margin="0,0,0,12" Padding="16,14" Visibility="{Binding ShowSettingsAppearance, Converter={StaticResource Visible}}"><StackPanel>
+    <TextBlock Text="Appearance" Style="{StaticResource Section}" Margin="0,0,0,8"/>
+    <StackPanel Margin="0,0,9,9"><TextBlock Text="Theme" Style="{StaticResource Subtle}" Margin="0,0,0,4"/><ComboBox ItemsSource="{Binding Themes}" SelectedItem="{Binding Theme}" Width="120" MinHeight="33" HorizontalAlignment="Left" AutomationProperties.Name="Theme" ToolTip="Choose System, Light, or Dark"/></StackPanel>
+    <CheckBox Content="Holiday lighting (Christmas lights in December)" IsChecked="{Binding HolidayLights}"
+              ToolTip="When enabled, draw Christmas lights around the window edge. Lights only appear during December."/>
+  </StackPanel></Border>
 
   <Border Style="{StaticResource Card}" Margin="0,0,0,12" Padding="16,14" Visibility="{Binding ShowSettingsGame, Converter={StaticResource Visible}}"><StackPanel>
     <TextBlock Text="Game Installation" Style="{StaticResource Section}" Margin="0,0,0,8"/>
@@ -267,7 +348,7 @@
     </WrapPanel>
   </StackPanel></Border>
 
-  <Border Style="{StaticResource Card}" Margin="0,0,0,12" Padding="16,14" Visibility="{Binding ShowSettingsMods, Converter={StaticResource Visible}}"><StackPanel>
+  <Border Style="{StaticResource Card}" Margin="0,0,0,12" Padding="16,14" Visibility="{Binding ShowSettingsGame, Converter={StaticResource Visible}}"><StackPanel>
     <TextBlock Text="Mods Directory" Style="{StaticResource Section}" Margin="0,0,0,8"/>
     <TextBlock Text="Active mods directory" Style="{StaticResource Subtle}" Margin="0,0,0,4"/>
     <DockPanel Margin="0,0,0,8">
@@ -281,23 +362,30 @@
       <Button Content="Use profile default" Command="{Binding EditOverrideCommand}" CommandParameter="default" Margin="0,0,8,7" IsEnabled="{Binding SettingsActionsEnabled}" ToolTip="Use the mods folder inside the selected profile" AutomationProperties.Name="Use profile default"/>
       <Button Content="Restore game settings" Command="{Binding EditOverrideCommand}" CommandParameter="restore" Margin="0,0,8,7" IsEnabled="{Binding SettingsActionsEnabled}" ToolTip="Restore the backed-up game settings file" AutomationProperties.Name="Restore game settings"/>
     </WrapPanel>
-    <TextBlock Text="Storage" Style="{StaticResource Subtle}" FontWeight="SemiBold" Margin="0,4,0,6"/>
-    <WrapPanel>
-      <Border Style="{StaticResource StatusChip}"><StackPanel><TextBlock Text="Free space" Style="{StaticResource Subtle}" FontSize="11"/><TextBlock Text="{Binding StorageFreeSpace}" FontSize="13" FontWeight="SemiBold"/></StackPanel></Border>
-      <Border Style="{StaticResource StatusChip}"><StackPanel><TextBlock Text="Selected profile" Style="{StaticResource Subtle}" FontSize="11"/><TextBlock Text="{Binding StorageProfile}" FontSize="13" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip="{Binding StorageProfile}"/></StackPanel></Border>
-      <Border Style="{StaticResource StatusChip}"><StackPanel><TextBlock Text="Accessibility" Style="{StaticResource Subtle}" FontSize="11"/><TextBlock Text="{Binding StorageAccess}" FontSize="13" FontWeight="SemiBold"/></StackPanel></Border>
-      <Border Style="{StaticResource StatusChip}"><StackPanel><TextBlock Text="Write permission" Style="{StaticResource Subtle}" FontSize="11"/><TextBlock Text="{Binding StorageWrite}" FontSize="13" FontWeight="SemiBold"/></StackPanel></Border>
-    </WrapPanel>
   </StackPanel></Border>
 
   <Border Style="{StaticResource Card}" Margin="0,0,0,12" Padding="16,14" Visibility="{Binding ShowSettingsServer, Converter={StaticResource Visible}}"><StackPanel>
-    <TextBlock Text="Server Configuration" Style="{StaticResource Section}" Margin="0,0,0,8"/>
+    <TextBlock Text="Server Profiles" Style="{StaticResource Section}" Margin="0,0,0,8"/>
+    <TextBlock Text="Switching profiles does not change the game’s active mods directory until you explicitly edit it." Style="{StaticResource Subtle}" Margin="0,0,0,8"/>
+    <DockPanel Margin="0,0,0,8">
+      <WrapPanel DockPanel.Dock="Right" Margin="8,0,0,0">
+        <Button Content="Switch" Command="{Binding SwitchServerProfileCommand}" Margin="0,0,8,0" Style="{StaticResource Primary}" IsEnabled="{Binding SettingsActionsEnabled}" ToolTip="Activate the selected server profile"/>
+        <Button Content="Duplicate" Command="{Binding DuplicateServerProfileCommand}" Margin="0,0,8,0" Style="{StaticResource Secondary}" IsEnabled="{Binding SettingsActionsEnabled}" ToolTip="Copy the active profile for another server"/>
+        <Button Content="Import" Command="{Binding ImportServerProfileCommand}" Margin="0,0,8,0" Style="{StaticResource Secondary}" IsEnabled="{Binding SettingsActionsEnabled}" ToolTip="Import a non-secret profile JSON"/>
+        <Button Content="Export" Command="{Binding ExportServerProfileCommand}" Style="{StaticResource Secondary}" IsEnabled="{Binding SettingsActionsEnabled}" ToolTip="Export non-secret profile settings as JSON"/>
+      </WrapPanel>
+      <ComboBox ItemsSource="{Binding ServerProfileChoices}" SelectedValue="{Binding SelectedServerProfileId}"
+                SelectedValuePath="Id" DisplayMemberPath="Label" MinHeight="33" HorizontalAlignment="Stretch"
+                AutomationProperties.Name="Server profile"/>
+    </DockPanel>
     <Border Style="{StaticResource StatusChip}" HorizontalAlignment="Left" Margin="0,0,0,8">
       <StackPanel>
         <TextBlock Text="{Binding SettingsConnectionStatus}" FontSize="13" FontWeight="SemiBold"/>
         <TextBlock Text="{Binding SettingsConnectionDetail}" Style="{StaticResource Subtle}" FontSize="12"/>
       </StackPanel>
     </Border>
+    <TextBlock Text="Server display name" Style="{StaticResource Subtle}" Margin="0,0,0,4"/>
+    <TextBox Style="{StaticResource SettingsInput}" Text="{Binding SettingsDisplayName, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Server display name" Margin="0,0,0,8"/>
     <TextBlock Text="Server base address" Style="{StaticResource Subtle}" Margin="0,0,0,4"/>
     <DockPanel Margin="0,0,0,4">
       <Button DockPanel.Dock="Right" Content="Copy path" Margin="8,0,0,0" Command="{Binding CopyPathCommand}" CommandParameter="{Binding ServerAddress}" ToolTip="Copy the server address" AutomationProperties.Name="Copy server address"/>
@@ -312,41 +400,68 @@
     <WrapPanel Margin="0,0,0,4">
       <Button Content="Test Connection" Command="{Binding TestConnectionCommand}" Margin="0,0,8,7" IsEnabled="{Binding SettingsActionsEnabled}" ToolTip="Check the status feed for the address shown here. This does not download mods or save settings." AutomationProperties.Name="Test Connection"/>
     </WrapPanel>
-    <StackPanel Margin="0,2,0,8">
+    <StackPanel Margin="0,2,0,0">
       <TextBlock Text="Feed access code" Style="{StaticResource Subtle}" Visibility="{Binding CodeInputVisibility}" Margin="0,0,0,4"/>
       <PasswordBox Visibility="{Binding CodeInputVisibility}" AutomationProperties.Name="Feed access code" ToolTip="Enter the access code supplied by your server administrator" MaxLength="256" MaxWidth="420" MinHeight="33" HorizontalAlignment="Stretch"/>
       <TextBlock Text="{Binding CredentialStatus}" Style="{StaticResource Subtle}" Margin="0,5,0,0"/>
       <WrapPanel><Button Content="Clear saved code" Command="{Binding ClearCodeCommand}" Margin="0,8,8,0" IsEnabled="{Binding SettingsActionsEnabled}" ToolTip="Remove the locally saved feed access code"/></WrapPanel>
     </StackPanel>
-    <TextBlock Text="Download configuration" Style="{StaticResource Subtle}" FontWeight="SemiBold" Margin="0,4,0,6"/>
+  </StackPanel></Border>
+
+  <Border Style="{StaticResource Card}" Margin="0,0,0,12" Padding="16,14" Visibility="{Binding ShowSettingsDownloads, Converter={StaticResource Visible}}"><StackPanel>
+    <TextBlock Text="Downloads" Style="{StaticResource Section}" Margin="0,0,0,8"/>
+    <TextBlock Text="Concurrency uses a shared bandwidth gate so the KiB/s cap applies across all active transfers." Style="{StaticResource Subtle}" Margin="0,0,0,8"/>
     <WrapPanel>
-      <StackPanel Margin="0,0,9,9"><TextBlock Text="Status interval (seconds)" Style="{StaticResource Subtle}" Margin="0,0,0,4"/><TextBox Style="{StaticResource SettingsInput}" Text="{Binding StatsInterval, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Status interval (seconds)" Width="110" MaxLength="5" ToolTip="Seconds between status checks, from 30 to 3600"/></StackPanel>
-      <StackPanel Margin="0,0,9,9"><TextBlock Text="Manifest interval (seconds)" Style="{StaticResource Subtle}" Margin="0,0,0,4"/><TextBox Style="{StaticResource SettingsInput}" Text="{Binding ManifestInterval, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Manifest interval (seconds)" Width="110" MaxLength="5" ToolTip="Seconds between manifest checks, from 60 to 86400"/></StackPanel>
-      <StackPanel Margin="0,0,9,9"><TextBlock Text="Map interval (seconds)" Style="{StaticResource Subtle}" Margin="0,0,0,4"/><TextBox Style="{StaticResource SettingsInput}" Text="{Binding MapInterval, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Map interval (seconds)" Width="110" MaxLength="5" ToolTip="Seconds between map refreshes, from 60 to 86400"/></StackPanel>
       <StackPanel Margin="0,0,9,9"><TextBlock Text="Parallel downloads" Style="{StaticResource Subtle}" Margin="0,0,0,4"/><TextBox Style="{StaticResource SettingsInput}" Text="{Binding Concurrency, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Parallel downloads" Width="110" MaxLength="1" ToolTip="Simultaneous downloads, from 1 to 6"/></StackPanel>
       <StackPanel Margin="0,0,9,9"><TextBlock Text="Bandwidth cap (KiB/s, 0 = off)" Style="{StaticResource Subtle}" Margin="0,0,0,4"/><TextBox Style="{StaticResource SettingsInput}" Text="{Binding Bandwidth, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Bandwidth cap (KiB/s, 0 = off)" Width="140" MaxLength="7" ToolTip="Download limit in KiB per second. Use 0 for no limit."/></StackPanel>
     </WrapPanel>
     <WrapPanel>
-      <CheckBox Content="Check for server changes automatically" IsChecked="{Binding AutoCheck}" ToolTip="Check the server on the configured schedule"/>
-      <CheckBox Content="Download and install required mods automatically after a check" IsChecked="{Binding AutoSync}" ToolTip="Install required mods after a live check while the game is closed"/>
-      <CheckBox Content="Prefer individual ZIPs" IsChecked="{Binding PreferIndividual}" ToolTip="Download individual archives when the server publishes them"/>
-      <CheckBox Content="Cache verifiable full packs" IsChecked="{Binding CachePack}" ToolTip="Keep a verified full pack for later installs"/>
+      <CheckBox Content="Prefer individual ZIPs" IsChecked="{Binding PreferIndividual}" ToolTip="Download individual archives when the server publishes them" Margin="0,0,12,8"/>
+      <CheckBox Content="Cache verifiable full packs" IsChecked="{Binding CachePack}" ToolTip="Keep a verified full pack for later installs" Margin="0,0,12,8"/>
     </WrapPanel>
   </StackPanel></Border>
 
-  <Border Style="{StaticResource Card}" Padding="16,14" Visibility="{Binding ShowSettingsAdvanced, Converter={StaticResource Visible}}"><StackPanel>
-    <TextBlock Text="Advanced Settings" Style="{StaticResource Section}" Margin="0,0,0,8"/>
-    <TextBlock Text="Appearance and background behavior" Style="{StaticResource Subtle}" FontWeight="SemiBold" Margin="0,0,0,6"/>
-    <StackPanel Margin="0,0,9,9"><TextBlock Text="Theme" Style="{StaticResource Subtle}" Margin="0,0,0,4"/><ComboBox ItemsSource="{Binding Themes}" SelectedItem="{Binding Theme}" Width="120" MinHeight="33" HorizontalAlignment="Left" AutomationProperties.Name="Theme" ToolTip="Choose System, Light, or Dark"/></StackPanel>
-    <WrapPanel Margin="0,0,0,8">
-      <CheckBox Content="Enable notification area icon" IsChecked="{Binding Tray}"/>
-      <CheckBox Content="Minimize or close to tray" IsChecked="{Binding MinimizeToTray}"/>
-      <CheckBox Content="Start with Windows" IsChecked="{Binding Startup}"/>
-      <CheckBox Content="Show tray notifications" IsChecked="{Binding Notifications}"/>
-      <CheckBox Content="Holiday lighting (Christmas lights in December)" IsChecked="{Binding HolidayLights}"
-                ToolTip="When enabled, draw Christmas lights around the window edge. Lights only appear during December."/>
+  <Border Style="{StaticResource Card}" Margin="0,0,0,12" Padding="16,14" Visibility="{Binding ShowSettingsSync, Converter={StaticResource Visible}}"><StackPanel>
+    <TextBlock Text="Synchronization" Style="{StaticResource Section}" Margin="0,0,0,8"/>
+    <TextBlock Text="Automatic synchronization remains opt-in and still requires a live check, free disk space, and a closed game." Style="{StaticResource Subtle}" Margin="0,0,0,8"/>
+    <WrapPanel>
+      <StackPanel Margin="0,0,9,9"><TextBlock Text="Status interval (seconds)" Style="{StaticResource Subtle}" Margin="0,0,0,4"/><TextBox Style="{StaticResource SettingsInput}" Text="{Binding StatsInterval, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Status interval (seconds)" Width="110" MaxLength="5" ToolTip="Seconds between status checks, from 30 to 3600"/></StackPanel>
+      <StackPanel Margin="0,0,9,9"><TextBlock Text="Manifest interval (seconds)" Style="{StaticResource Subtle}" Margin="0,0,0,4"/><TextBox Style="{StaticResource SettingsInput}" Text="{Binding ManifestInterval, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Manifest interval (seconds)" Width="110" MaxLength="5" ToolTip="Seconds between manifest checks, from 60 to 86400"/></StackPanel>
+      <StackPanel Margin="0,0,9,9"><TextBlock Text="Map interval (seconds)" Style="{StaticResource Subtle}" Margin="0,0,0,4"/><TextBox Style="{StaticResource SettingsInput}" Text="{Binding MapInterval, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Map interval (seconds)" Width="110" MaxLength="5" ToolTip="Seconds between map refreshes, from 60 to 86400"/></StackPanel>
     </WrapPanel>
-    <TextBlock Text="Application updates" Style="{StaticResource Subtle}" FontWeight="SemiBold" Margin="0,4,0,6"/>
+    <WrapPanel>
+      <CheckBox Content="Check for server changes automatically" IsChecked="{Binding AutoCheck}" ToolTip="Check the server on the configured schedule" Margin="0,0,12,8"/>
+      <CheckBox Content="Download and install required mods automatically after a check" IsChecked="{Binding AutoSync}" ToolTip="Install required mods after a live check while the game is closed" Margin="0,0,12,8"/>
+    </WrapPanel>
+  </StackPanel></Border>
+
+  <Border Style="{StaticResource Card}" Margin="0,0,0,12" Padding="16,14" Visibility="{Binding ShowSettingsMods, Converter={StaticResource Visible}}"><StackPanel>
+    <TextBlock Text="Backups and Storage" Style="{StaticResource Section}" Margin="0,0,0,8"/>
+    <TextBlock Text="Recoverable backups are kept by default. Set a retention window only if you want older backups pruned automatically." Style="{StaticResource Subtle}" Margin="0,0,0,8"/>
+    <WrapPanel>
+      <Border Style="{StaticResource StatusChip}"><StackPanel><TextBlock Text="Free space" Style="{StaticResource Subtle}" FontSize="11"/><TextBlock Text="{Binding StorageFreeSpace}" FontSize="13" FontWeight="SemiBold"/></StackPanel></Border>
+      <Border Style="{StaticResource StatusChip}"><StackPanel><TextBlock Text="Selected profile" Style="{StaticResource Subtle}" FontSize="11"/><TextBlock Text="{Binding StorageProfile}" FontSize="13" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip="{Binding StorageProfile}"/></StackPanel></Border>
+      <Border Style="{StaticResource StatusChip}"><StackPanel><TextBlock Text="Accessibility" Style="{StaticResource Subtle}" FontSize="11"/><TextBlock Text="{Binding StorageAccess}" FontSize="13" FontWeight="SemiBold"/></StackPanel></Border>
+      <Border Style="{StaticResource StatusChip}"><StackPanel><TextBlock Text="Write permission" Style="{StaticResource Subtle}" FontSize="11"/><TextBlock Text="{Binding StorageWrite}" FontSize="13" FontWeight="SemiBold"/></StackPanel></Border>
+    </WrapPanel>
+    <StackPanel Margin="0,10,0,8">
+      <TextBlock Text="Retention days (0 = keep forever)" Style="{StaticResource Subtle}" Margin="0,0,0,4"/>
+      <TextBox Style="{StaticResource SettingsInput}" Text="{Binding BackupRetentionDays, UpdateSourceTrigger=PropertyChanged}" Width="110" MaxLength="4" HorizontalAlignment="Left"
+               AutomationProperties.Name="Backup retention days" ToolTip="Optional. When greater than zero, older backups are pruned on refresh while keeping the newest copy of each file."/>
+    </StackPanel>
+    <WrapPanel Margin="0,8,0,0">
+      <Button Content="Open Backups" Command="{Binding NavigateCommand}" CommandParameter="Backups" Margin="0,0,8,7" Style="{StaticResource Secondary}"/>
+      <Button Content="Open mods folder" Command="{Binding OpenLocationCommand}" CommandParameter="mods" Margin="0,0,8,7" IsEnabled="{Binding CanOpenMods}"/>
+    </WrapPanel>
+  </StackPanel></Border>
+
+  <Border Style="{StaticResource Card}" Margin="0,0,0,12" Padding="16,14" Visibility="{Binding ShowSettingsNotifications, Converter={StaticResource Visible}}"><StackPanel>
+    <TextBlock Text="Notifications" Style="{StaticResource Section}" Margin="0,0,0,8"/>
+    <CheckBox Content="Show tray notifications" IsChecked="{Binding Notifications}" ToolTip="Notify when synchronization finishes, the server changes, or an application update is available"/>
+  </StackPanel></Border>
+
+  <Border Style="{StaticResource Card}" Margin="0,0,0,12" Padding="16,14" Visibility="{Binding ShowSettingsUpdates, Converter={StaticResource Visible}}"><StackPanel>
+    <TextBlock Text="Application Updates" Style="{StaticResource Section}" Margin="0,0,0,8"/>
     <TextBlock Text="Signed manifest HTTPS URL" Style="{StaticResource Subtle}" Margin="0,0,0,4"/>
     <TextBox Style="{StaticResource SettingsInput}" Text="{Binding ReleaseSource, UpdateSourceTrigger=PropertyChanged}" ToolTip="{Binding ReleaseSource}" AutomationProperties.Name="Signed manifest HTTPS URL" Margin="0,0,0,8"/>
     <StackPanel Margin="0,0,9,9"><TextBlock Text="Release channel" Style="{StaticResource Subtle}" Margin="0,0,0,4"/><ComboBox ItemsSource="{Binding Channels}" SelectedItem="{Binding ReleaseChannel}" Width="120" MinHeight="33" HorizontalAlignment="Left" AutomationProperties.Name="Release channel"/></StackPanel>
@@ -354,7 +469,32 @@
     <TextBlock Text="{Binding AppUpdateStatus}" Style="{StaticResource Subtle}" Margin="0,4,0,8"/>
     <WrapPanel>
       <Button Content="Check application updates" Command="{Binding CheckAppUpdateCommand}" Margin="0,0,8,7" IsEnabled="{Binding SettingsActionsEnabled}" ToolTip="Check the signed application-update manifest"/>
-      <Button Content="Open app data" Command="{Binding OpenLocationCommand}" CommandParameter="data" Margin="0,0,8,7" ToolTip="Open the updater's application data folder"/>
+    </WrapPanel>
+  </StackPanel></Border>
+
+  <Border Style="{StaticResource Card}" Margin="0,0,0,12" Padding="16,14" Visibility="{Binding ShowSettingsAdvanced, Converter={StaticResource Visible}}"><StackPanel>
+    <TextBlock Text="Advanced" Style="{StaticResource Section}" Margin="0,0,0,8"/>
+    <TextBlock Text="Prefer the dedicated category pages for everyday options. Use Advanced only for less common controls." Style="{StaticResource Subtle}" Margin="0,0,0,8"/>
+    <TextBlock Text="{Binding Transport}" Style="{StaticResource Subtle}" Margin="0,0,0,8"/>
+    <WrapPanel>
+      <Button Content="Open app data" Command="{Binding OpenLocationCommand}" CommandParameter="data" Margin="0,0,8,7"/>
+      <Button Content="Run Setup" Command="{Binding NavigateCommand}" CommandParameter="Setup" Margin="0,0,8,7" IsEnabled="{Binding SettingsActionsEnabled}"/>
+    </WrapPanel>
+  </StackPanel></Border>
+
+  <Border Style="{StaticResource Card}" Padding="16,14" Visibility="{Binding ShowSettingsDiagnostics, Converter={StaticResource Visible}}"><StackPanel>
+    <TextBlock Text="Diagnostics" Style="{StaticResource Section}" Margin="0,0,0,8"/>
+    <WrapPanel Margin="0,0,0,8">
+      <Border Style="{StaticResource StatusChip}"><StackPanel><TextBlock Text="Application" Style="{StaticResource Subtle}" FontSize="11"/><TextBlock Text="{Binding VersionLabel}" FontSize="13" FontWeight="SemiBold"/></StackPanel></Border>
+      <Border Style="{StaticResource StatusChip}"><StackPanel><TextBlock Text="Operating system" Style="{StaticResource Subtle}" FontSize="11"/><TextBlock Text="{Binding DiagnosticsOs}" FontSize="13" FontWeight="SemiBold"/></StackPanel></Border>
+      <Border Style="{StaticResource StatusChip}"><StackPanel><TextBlock Text="Game detection" Style="{StaticResource Subtle}" FontSize="11"/><TextBlock Text="{Binding GameDetectionStatus}" FontSize="13" FontWeight="SemiBold"/></StackPanel></Border>
+      <Border Style="{StaticResource StatusChip}"><StackPanel><TextBlock Text="Server" Style="{StaticResource Subtle}" FontSize="11"/><TextBlock Text="{Binding SettingsConnectionStatus}" FontSize="13" FontWeight="SemiBold"/></StackPanel></Border>
+    </WrapPanel>
+    <TextBlock Text="Exports omit feed codes, credentials, and absolute personal paths where possible." Style="{StaticResource Subtle}" Margin="0,0,0,8"/>
+    <WrapPanel>
+      <Button Content="Export sanitized diagnostics" Command="{Binding ExportCommand}" Margin="0,0,8,7" Style="{StaticResource Primary}" ToolTip="Create a ZIP for support without private credentials"/>
+      <Button Content="Open Activity" Command="{Binding NavigateCommand}" CommandParameter="Activity" Margin="0,0,8,7"/>
+      <Button Content="Test Connection" Command="{Binding TestConnectionCommand}" Margin="0,0,8,7" IsEnabled="{Binding SettingsActionsEnabled}"/>
     </WrapPanel>
   </StackPanel></Border>
 </StackPanel></ScrollViewer></DataTemplate>

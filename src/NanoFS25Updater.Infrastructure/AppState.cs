@@ -11,7 +11,13 @@ namespace NanoFS25Updater.Infrastructure;
 
 public sealed record AppSettings
 {
+    /// <summary>Settings document version. 0 = pre-1.3.0 single-server documents.</summary>
+    public int SchemaVersion { get; init; }
     public ServerProfile Server { get; init; } = new();
+    /// <summary>Active server profile id. Mirrored into <see cref="Server"/> for 1.2.x compatibility.</summary>
+    public string ActiveProfileId { get; init; } = "impulse101";
+    /// <summary>All configured server profiles. Null/empty documents migrate from <see cref="Server"/>.</summary>
+    public IReadOnlyList<ServerProfile>? Profiles { get; init; }
     public string? GameDirectory { get; init; }
     public string? GameProfile { get; init; }
     public string Theme { get; init; } = "Dark";
@@ -22,6 +28,8 @@ public sealed record AppSettings
     public bool AutoSync { get; init; }
     public bool Notifications { get; init; } = true;
     public bool HolidayLights { get; init; }
+    /// <summary>Optional backup retention in days. 0 keeps recoverable backups indefinitely (default).</summary>
+    public int BackupRetentionDays { get; init; }
     public DownloadOptions Download { get; init; } = new();
     public ReleaseSettings Release { get; init; } = new(ReleaseTrust.DefaultManifest);
 }
@@ -52,25 +60,34 @@ public sealed class AppState
         }
     }
 
+    public const int CurrentSchemaVersion = 1;
+
     public static AppSettings Normalize(AppSettings settings)
     {
-        var server = settings.Server ?? new ServerProfile();
-        if (server.BaseUrl is null) server = server with { BaseUrl = new ServerProfile().BaseUrl };
+        var defaults = new ServerProfile();
+        var server = NormalizeProfile(settings.Server ?? defaults, defaults);
+        var profiles = (settings.Profiles ?? [])
+            .Select(p => NormalizeProfile(p ?? defaults, defaults))
+            .Where(p => !string.IsNullOrWhiteSpace(p.Id))
+            .GroupBy(p => p.Id, StringComparer.OrdinalIgnoreCase)
+            .Select(g => g.First())
+            .ToList();
+        if (profiles.Count == 0) profiles.Add(server);
+        else if (!profiles.Any(p => p.Id.Equals(server.Id, StringComparison.OrdinalIgnoreCase)))
+            profiles.Insert(0, server);
+
+        var activeId = string.IsNullOrWhiteSpace(settings.ActiveProfileId) ? server.Id : settings.ActiveProfileId.Trim();
+        var active = profiles.FirstOrDefault(p => p.Id.Equals(activeId, StringComparison.OrdinalIgnoreCase)) ?? profiles[0];
         var download = settings.Download ?? new DownloadOptions();
         var release = settings.Release ?? new ReleaseSettings();
-        var defaults = new ServerProfile();
         return settings with
         {
-            Server = server with
-            {
-                Id = string.IsNullOrWhiteSpace(server.Id) ? defaults.Id : server.Id,
-                DisplayName = string.IsNullOrWhiteSpace(server.DisplayName) ? defaults.DisplayName : server.DisplayName,
-                Provider = string.IsNullOrWhiteSpace(server.Provider) ? defaults.Provider : server.Provider,
-                StatsSeconds = Clamp(server.StatsSeconds, 30, 3600, 60),
-                ManifestSeconds = Clamp(server.ManifestSeconds, 60, 86400, 900),
-                MapSeconds = Clamp(server.MapSeconds, 60, 86400, 300)
-            },
+            SchemaVersion = Math.Max(settings.SchemaVersion, CurrentSchemaVersion),
+            ActiveProfileId = active.Id,
+            Profiles = profiles,
+            Server = active,
             Theme = settings.Theme is "System" or "Light" or "Dark" ? settings.Theme : "Dark",
+            BackupRetentionDays = Clamp(settings.BackupRetentionDays, 0, 3650, 0),
             Download = download with
             {
                 Concurrency = Clamp(download.Concurrency, 1, 6, 2),
@@ -81,6 +98,20 @@ public sealed class AppState
                 Manifest = release.Manifest ?? ReleaseTrust.DefaultManifest,
                 Channel = release.Channel is "stable" or "beta" ? release.Channel : "stable"
             }
+        };
+    }
+
+    private static ServerProfile NormalizeProfile(ServerProfile server, ServerProfile defaults)
+    {
+        if (server.BaseUrl is null) server = server with { BaseUrl = defaults.BaseUrl };
+        return server with
+        {
+            Id = string.IsNullOrWhiteSpace(server.Id) ? defaults.Id : server.Id.Trim(),
+            DisplayName = string.IsNullOrWhiteSpace(server.DisplayName) ? defaults.DisplayName : server.DisplayName.Trim(),
+            Provider = string.IsNullOrWhiteSpace(server.Provider) ? defaults.Provider : server.Provider.Trim(),
+            StatsSeconds = Clamp(server.StatsSeconds, 30, 3600, 60),
+            ManifestSeconds = Clamp(server.ManifestSeconds, 60, 86400, 900),
+            MapSeconds = Clamp(server.MapSeconds, 60, 86400, 300)
         };
     }
 
@@ -98,7 +129,13 @@ public sealed class AppState
     public string? ReadCode(ServerProfile profile)
     {
         if (profile.CommunityFeed is not null) return null;
-        if (Environment.GetEnvironmentVariable(CodeVariable) is { Length: > 0 } provisioned) return provisioned.Trim();
+        // Prefer a profile-scoped env var. The legacy global variable applies only to Impulse101
+        // so multi-profile setups cannot accidentally send it to a third-party origin.
+        var scopedName = CodeVariable + "_" + profile.Id;
+        if (Environment.GetEnvironmentVariable(scopedName) is { Length: > 0 } scoped) return scoped.Trim();
+        if (profile.Id.Equals("impulse101", StringComparison.OrdinalIgnoreCase)
+            && Environment.GetEnvironmentVariable(CodeVariable) is { Length: > 0 } provisioned)
+            return provisioned.Trim();
         if (!OperatingSystem.IsWindows()) return null;
         var file = CodePath(profile);
         FileSafety.RejectLinks(file);
@@ -145,28 +182,60 @@ public sealed partial class ActivityLog(AppState state)
     private string Logs => Path.Combine(state.DirectoryPath, "logs");
     public string? WriteFailure { get; private set; }
 
+    private readonly List<Event> _pending = [];
+    private CancellationTokenSource? _flush;
+    private const int BatchSize = 8;
+
     public void Write(string category, string message)
     {
+        var entry = new Event(DateTimeOffset.UtcNow, category, Clean(message));
         lock (gate)
         {
-            try
+            _pending.Add(entry);
+            if (_pending.Count >= BatchSize)
             {
-                FileSafety.RejectLinks(Logs);
-                Directory.CreateDirectory(Logs);
-                foreach (var old in Directory.EnumerateFiles(Logs, "activity-*.jsonl")
-                    .OrderByDescending(File.GetLastWriteTimeUtc).Skip(12)) File.Delete(old);
-                string stem = "activity-" + DateTimeOffset.UtcNow.ToString("yyyyMMdd");
-                string file = Path.Combine(Logs, stem + ".jsonl");
-                for (int i = 1; File.Exists(file) && new FileInfo(file).Length >= 2 * 1024 * 1024; i++)
-                    file = Path.Combine(Logs, stem + "-" + i + ".jsonl");
-                FileSafety.RejectLinks(file);
-                File.AppendAllText(file, JsonSerializer.Serialize(new Event(DateTimeOffset.UtcNow, category, Clean(message))) + Environment.NewLine);
-                WriteFailure = null;
+                FlushPendingUnlocked();
+                return;
             }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or UpdaterException)
-            {
-                WriteFailure = "Activity could not be saved (" + ex.GetType().Name + ").";
-            }
+            _flush?.Cancel();
+            var cts = new CancellationTokenSource();
+            _flush = cts;
+            _ = FlushSoonAsync(cts.Token);
+        }
+    }
+
+    private async Task FlushSoonAsync(CancellationToken token)
+    {
+        try { await Task.Delay(250, token); }
+        catch (OperationCanceledException) { return; }
+        lock (gate)
+        {
+            if (_flush?.Token == token) FlushPendingUnlocked();
+        }
+    }
+
+    private void FlushPendingUnlocked()
+    {
+        if (_pending.Count == 0) return;
+        try
+        {
+            FileSafety.RejectLinks(Logs);
+            Directory.CreateDirectory(Logs);
+            foreach (var old in Directory.EnumerateFiles(Logs, "activity-*.jsonl")
+                .OrderByDescending(File.GetLastWriteTimeUtc).Skip(12)) File.Delete(old);
+            string stem = "activity-" + DateTimeOffset.UtcNow.ToString("yyyyMMdd");
+            string file = Path.Combine(Logs, stem + ".jsonl");
+            for (int i = 1; File.Exists(file) && new FileInfo(file).Length >= 2 * 1024 * 1024; i++)
+                file = Path.Combine(Logs, stem + "-" + i + ".jsonl");
+            FileSafety.RejectLinks(file);
+            var lines = string.Concat(_pending.Select(e => JsonSerializer.Serialize(e) + Environment.NewLine));
+            File.AppendAllText(file, lines);
+            _pending.Clear();
+            WriteFailure = null;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or UpdaterException)
+        {
+            WriteFailure = "Activity could not be saved (" + ex.GetType().Name + ").";
         }
     }
 
@@ -174,6 +243,7 @@ public sealed partial class ActivityLog(AppState state)
     {
         lock (gate)
         {
+            FlushPendingUnlocked();
             FileSafety.RejectLinks(Logs);
             if (!Directory.Exists(Logs)) return [];
             var items = new List<Event>();

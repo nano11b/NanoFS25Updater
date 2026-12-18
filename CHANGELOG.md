@@ -1,6 +1,10 @@
 # Changelog
 
-## Unreleased
+## 1.3.0
+
+- Major overhaul: readiness tones, multi-server profiles (switch/duplicate/import/export), Settings category IA, dashboard readiness, Downloads queues, server latency/freshness markers, Join Server clipboard helper, and Needs attention mod filter. See `docs/OVERHAUL_1.3.0.md` and `docs/DEVELOPMENT_REPORT_1.3.0.md`.
+- Safer synchronization: pack-fallback confirmation, per-archive resume keys, shared bandwidth gate, Range drain messaging, parallel inventory scans, EWMA speeds, batched activity logs, and opt-in backup retention with integrity checks.
+- Hardened offline cache for lasting HTTP 5xx, scoped feed codes per profile, expanded HTTP trust documentation, DPI-safer shell minimums, and debounced holiday lighting.
 
 ## 1.2.3
 

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
@@ -22,6 +23,7 @@ public sealed partial class MainViewModel
     [ObservableProperty] private string gameDirectory = "";
     [ObservableProperty] private string profilePath = "";
     [ObservableProperty] private string serverAddress = "";
+    [ObservableProperty] private string settingsDisplayName = "";
     [ObservableProperty] private string theme = "Dark";
     [ObservableProperty] private string releaseSource = "";
     [ObservableProperty] private string releaseChannel = "stable";
@@ -42,6 +44,7 @@ public sealed partial class MainViewModel
     [ObservableProperty] private bool cachePack = true;
     [ObservableProperty] private bool preferIndividual = true;
     [ObservableProperty] private bool appUpdateAuto = true;
+    [ObservableProperty] private string backupRetentionDays = "0";
     [ObservableProperty] private int wizardStep;
     [ObservableProperty] private string wizardTitle = "";
     [ObservableProperty] private string wizardBody = "";
@@ -63,6 +66,7 @@ public sealed partial class MainViewModel
         _loadingSettings = true;
         GameDirectory = _settings.GameDirectory ?? "";
         ProfilePath = _settings.GameProfile ?? "";
+        SettingsDisplayName = _settings.Server.DisplayName ?? "Impulse101 - NYC";
         ServerName = TextNormalization.DecodeEntities(_settings.Server.DisplayName)
             ?? _settings.Server.DisplayName
             ?? "Impulse101 - NYC";
@@ -82,6 +86,7 @@ public sealed partial class MainViewModel
         MapInterval = _settings.Server.MapSeconds.ToString();
         Concurrency = _settings.Download.Concurrency.ToString();
         Bandwidth = _settings.Download.LimitKiBPerSecond.ToString();
+        BackupRetentionDays = _settings.BackupRetentionDays.ToString();
         ReleaseSource = _settings.Release.Manifest?.AbsoluteUri ?? "";
         ReleaseChannel = _settings.Release.Channel;
         AppUpdateAuto = _settings.Release.AutoCheck;
@@ -97,6 +102,7 @@ public sealed partial class MainViewModel
         RefreshAddressState();
         ShowSavedConnectionStatus();
         RefreshSettingsView();
+        RefreshServerProfileChoices();
     }
 
     private async Task DetectAsync(bool validate)
@@ -331,16 +337,26 @@ public sealed partial class MainViewModel
         if (Empty(ReleaseSource) is { } source && (!Uri.TryCreate(source, UriKind.Absolute, out release)
             || release.Scheme != "https" || release.UserInfo.Length > 0 || release.Fragment.Length > 0))
             throw new UpdaterException("Enter an HTTPS application-update manifest URL.");
+        var displayName = string.IsNullOrWhiteSpace(SettingsDisplayName) ? _settings.Server.DisplayName : SettingsDisplayName.Trim();
         var server = _settings.Server with
         {
+            DisplayName = displayName,
             BaseUrl = address, PreferIndividual = PreferIndividual, StatsSeconds = Number(StatsInterval, 30, 3600, "Status refresh"),
             ManifestSeconds = Number(ManifestInterval, 60, 86400, "Manifest refresh"), MapSeconds = Number(MapInterval, 60, 86400, "Map refresh")
         };
+        var profiles = (_settings.Profiles ?? []).ToList();
+        var index = profiles.FindIndex(p => p.Id.Equals(server.Id, StringComparison.OrdinalIgnoreCase));
+        if (index >= 0) profiles[index] = server;
+        else profiles.Insert(0, server);
         var settings = _settings with
         {
+            SchemaVersion = AppState.CurrentSchemaVersion,
+            ActiveProfileId = server.Id,
+            Profiles = profiles,
             GameDirectory = Empty(GameDirectory), GameProfile = Empty(ProfilePath), Server = server, Theme = Theme, Tray = Tray,
             MinimizeToTray = MinimizeToTray, AutoCheck = AutoCheck, AutoSync = AutoSync, Notifications = Notifications,
             HolidayLights = HolidayLights,
+            BackupRetentionDays = Number(BackupRetentionDays, 0, 3650, "Backup retention days"),
             Download = new(Number(Concurrency, 1, 6, "Parallel downloads"), Number(Bandwidth, 0, 1024 * 1024, "Bandwidth limit"), CachePack),
             Release = new(release, ReleaseChannel, AppUpdateAuto)
         };
@@ -459,6 +475,7 @@ public sealed partial class MainViewModel
 
     partial void OnGameDirectoryChanged(string value) => NoteSettingsEdited();
     partial void OnProfilePathChanged(string value) => NoteSettingsEdited();
+    partial void OnSettingsDisplayNameChanged(string value) => NoteSettingsEdited();
     partial void OnServerAddressChanged(string value)
     {
         OnPropertyChanged(nameof(CodeInputVisibility));
@@ -489,6 +506,7 @@ public sealed partial class MainViewModel
         RefreshHolidayLights();
     }
     partial void OnCachePackChanged(bool value) => NoteSettingsEdited();
+    partial void OnBackupRetentionDaysChanged(string value) => NoteSettingsEdited();
 
     public bool ShowHolidayLights => HolidaySeason.LightsActive(HolidayLights, DateTimeOffset.Now);
 
@@ -524,10 +542,10 @@ public sealed partial class MainViewModel
     }
 
     private string SettingsFingerprint() => string.Join("\u001f",
-        GameDirectory, ProfilePath, ServerAddress, Theme, ReleaseSource, ReleaseChannel,
+        GameDirectory, ProfilePath, ServerAddress, SettingsDisplayName, Theme, ReleaseSource, ReleaseChannel,
         StatsInterval, ManifestInterval, MapInterval, Concurrency, Bandwidth,
         Tray, MinimizeToTray, Startup, AutoCheck, AutoSync, Notifications, HolidayLights, CachePack, PreferIndividual, AppUpdateAuto,
-        EnteredCode is { Length: > 0 } ? "code" : "");
+        BackupRetentionDays, SelectedServerProfileId, EnteredCode is { Length: > 0 } ? "code" : "");
 
     private void RefreshSettingsView()
     {
@@ -642,30 +660,28 @@ public sealed partial class MainViewModel
             using var key = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize");
             dark = key?.GetValue("AppsUseLightTheme") is 0;
         }
-        // Canvas, Sidebar, Surface, Elevated, Ink, Muted, Line, Quiet, Accent, StatusBrush,
-        // Gold, ErrorBrush, SuccessBrush, WarningBrush, InfoBrush, FocusBrush,
-        // PrimaryText, SidebarText, SidebarMuted, NavHover, NavSelected
+        // Named map avoids index drift when tokens are added for the 1.3.0 redesign.
         var colors = dark
-            ? new[]
+            ? new Dictionary<string, string>(StringComparer.Ordinal)
             {
-                "#151E19", "#10271E", "#1F2C23", "#293B2E", "#F1F5F2", "#B2C2B7", "#35463A", "#243529",
-                "#285D43", "#263D32", "#E8C36A", "#E57373", "#82C995", "#E9B85D", "#82B5DB", "#E8C36A",
-                "#F5FFF2", "#E0EBE0", "#BBD1BD", "#2F4838", "#355343"
+                ["Canvas"] = "#121A16", ["Sidebar"] = "#0E241C", ["Surface"] = "#1C2921", ["Elevated"] = "#24352B",
+                ["Ink"] = "#F1F5F2", ["Muted"] = "#A9BAAF", ["Line"] = "#314338", ["Quiet"] = "#1A2A22",
+                ["Accent"] = "#2F6B4A", ["StatusBrush"] = "#22362C", ["Gold"] = "#E8C36A", ["ErrorBrush"] = "#E57373",
+                ["SuccessBrush"] = "#82C995", ["WarningBrush"] = "#E9B85D", ["InfoBrush"] = "#82B5DB", ["FocusBrush"] = "#E8C36A",
+                ["PrimaryText"] = "#F5FFF2", ["SidebarText"] = "#E0EBE0", ["SidebarMuted"] = "#BBD1BD",
+                ["NavHover"] = "#2A4336", ["NavSelected"] = "#355343"
             }
-            : new[]
+            : new Dictionary<string, string>(StringComparer.Ordinal)
             {
-                "#F4F5EF", "#142A20", "#FFFFFF", "#F7FAF4", "#182820", "#566458", "#DCE3D8", "#E7EEE1",
-                "#21523A", "#E8F0E4", "#98631B", "#9B2C2C", "#2F6B45", "#9A6B1F", "#2F6F8F", "#21523A",
-                "#F5FFF2", "#E0EBE0", "#BBD1BD", "#2F4838", "#355343"
+                ["Canvas"] = "#F2F4EE", ["Sidebar"] = "#142A20", ["Surface"] = "#FFFFFF", ["Elevated"] = "#F7FAF4",
+                ["Ink"] = "#182820", ["Muted"] = "#566458", ["Line"] = "#D5DED0", ["Quiet"] = "#E7EEE1",
+                ["Accent"] = "#21523A", ["StatusBrush"] = "#E8F0E4", ["Gold"] = "#98631B", ["ErrorBrush"] = "#9B2C2C",
+                ["SuccessBrush"] = "#2F6B45", ["WarningBrush"] = "#9A6B1F", ["InfoBrush"] = "#2F6F8F", ["FocusBrush"] = "#21523A",
+                ["PrimaryText"] = "#F5FFF2", ["SidebarText"] = "#E0EBE0", ["SidebarMuted"] = "#BBD1BD",
+                ["NavHover"] = "#2F4838", ["NavSelected"] = "#355343"
             };
-        var keys = new[]
-        {
-            "Canvas", "Sidebar", "Surface", "Elevated", "Ink", "Muted", "Line", "Quiet",
-            "Accent", "StatusBrush", "Gold", "ErrorBrush", "SuccessBrush", "WarningBrush", "InfoBrush", "FocusBrush",
-            "PrimaryText", "SidebarText", "SidebarMuted", "NavHover", "NavSelected"
-        };
-        for (int i = 0; i < keys.Length; i++)
-            Application.Current.Resources[keys[i]] = new SolidColorBrush((Color)ColorConverter.ConvertFromString(colors[i]));
+        foreach (var pair in colors)
+            Application.Current.Resources[pair.Key] = new SolidColorBrush((Color)ColorConverter.ConvertFromString(pair.Value));
     }
     private static int Number(string text, int min, int max, string name) => int.TryParse(text, out var value) && value >= min && value <= max
         ? value : throw new UpdaterException($"{name} must be between {min:N0} and {max:N0}.");

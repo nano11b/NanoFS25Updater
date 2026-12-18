@@ -51,7 +51,7 @@ public partial class MainWindow : Window
         Item("Check Server Status", () => { Reveal(); _vm.CheckServerCommand.Execute(null); });
         Item("Check for Mod Updates", () => { Reveal(); _vm.CheckCommand.Execute(null); });
         Item("Synchronize Mods", () => { Reveal(); _vm.SyncCommand.Execute(null); });
-        Item("Launch Farming Simulator 25", () => { Reveal(); _vm.LaunchCommand.Execute(null); });
+        Item("Join Server", () => { Reveal(); _vm.LaunchCommand.Execute(null); });
         Item("Pause Downloads", () => _vm.PauseCommand.Execute(null));
         Item("Settings", () => { Reveal(); _vm.NavigateCommand.Execute("Settings"); });
         Item("Exit", () => { _exit = true; Close(); });

@@ -1,6 +1,7 @@
 using System.Buffers;
 using System.Globalization;
 using System.IO.Compression;
+using System.IO.Hashing;
 using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text;
@@ -14,30 +15,44 @@ public sealed class ModInventory
     public const long MaxModBytes = 12L << 30;
     public const long MaxExpandedBytes = 40L << 30;
     public const int MaxEntries = 50_000;
-    public async Task<IReadOnlyList<LocalMod>> ScanAsync(string directory, string cache, CancellationToken token, bool force = false)
+    public async Task<IReadOnlyList<LocalMod>> ScanAsync(string directory, string cache, CancellationToken token, bool force = false,
+        IProgress<(int Done, int Total, string Name)>? progress = null)
     {
         FileSafety.RejectLinks(directory);
         var old = force ? [] : await JsonFile.ReadAsync<List<LocalMod>>(cache, token) ?? [];
         var entries = old.GroupBy(m => m.FileName, StringComparer.OrdinalIgnoreCase)
             .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
-        var result = new List<LocalMod>();
+        var zips = Directory.EnumerateFiles(directory)
+            .Where(path => Path.GetExtension(path).Equals(".zip", StringComparison.OrdinalIgnoreCase))
+            .Select(path => new FileInfo(path))
+            .ToArray();
         var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var path in Directory.EnumerateFiles(directory))
+        foreach (var info in zips)
         {
-            token.ThrowIfCancellationRequested();
-            var info = new FileInfo(path);
-            if (!info.Extension.Equals(".zip", StringComparison.OrdinalIgnoreCase)) continue;
             if (info.Attributes.HasFlag(FileAttributes.ReparsePoint))
                 throw new UpdaterException("A mod ZIP is a symbolic link or reparse point. Move it outside the active mods directory.");
             if (!names.Add(info.Name)) throw new UpdaterException("Two local mod ZIP names differ only by capitalization.");
-            if (entries.TryGetValue(info.Name, out var cached) && cached.ModifiedTicks == info.LastWriteTimeUtc.Ticks
-                && cached.CreatedTicks == info.CreationTimeUtc.Ticks && cached.Size == info.Length && (cached.GiantsHash is not null || cached.Fault is not null))
-            {
-                result.Add(cached);
-                continue;
-            }
-            result.Add(await InspectAsync(path, info.Name, token));
         }
+
+        var result = new LocalMod[zips.Length];
+        int done = 0;
+        int degree = Math.Clamp(Environment.ProcessorCount / 2, 1, 4);
+        await Parallel.ForEachAsync(Enumerable.Range(0, zips.Length),
+            new ParallelOptions { CancellationToken = token, MaxDegreeOfParallelism = degree },
+            async (index, cancellation) =>
+            {
+                var info = zips[index];
+                LocalMod mod;
+                if (entries.TryGetValue(info.Name, out var cached) && cached.ModifiedTicks == info.LastWriteTimeUtc.Ticks
+                    && cached.CreatedTicks == info.CreationTimeUtc.Ticks && cached.Size == info.Length
+                    && (cached.GiantsHash is not null || cached.Fault is not null))
+                    mod = cached;
+                else
+                    mod = await InspectAsync(info.FullName, info.Name, cancellation);
+                result[index] = mod;
+                var finished = Interlocked.Increment(ref done);
+                progress?.Report((finished, zips.Length, info.Name));
+            });
         await JsonFile.WriteAsync(cache, result, token);
         return result;
     }
@@ -111,28 +126,22 @@ public sealed class ModInventory
     public static long ExpansionLimit(long compressed) => compressed > (long.MaxValue - (4 << 20)) / 1200
         ? long.MaxValue : compressed * 1200 + (4 << 20);
 
-    private static readonly uint[] CrcTable = Enumerable.Range(0, 256).Select(n =>
-    {
-        uint c = (uint)n;
-        for (int bit = 0; bit < 8; bit++) c = (c & 1) == 0 ? c >> 1 : 0xedb88320u ^ (c >> 1);
-        return c;
-    }).ToArray();
     public static async Task<bool> ValidatePayloadAsync(Stream input, long size, uint checksum, CancellationToken token, Stream? output = null)
     {
         var buffer = ArrayPool<byte>.Shared.Rent(128 * 1024);
+        var crc = new Crc32();
         try
         {
-            uint crc = uint.MaxValue;
             long total = 0;
             int read;
             while ((read = await input.ReadAsync(buffer.AsMemory(), token)) != 0)
             {
                 total += read;
                 if (total > size) return false;
-                for (int i = 0; i < read; i++) crc = CrcTable[(crc ^ buffer[i]) & 0xff] ^ (crc >> 8);
+                crc.Append(buffer.AsSpan(0, read));
                 if (output is not null) await output.WriteAsync(buffer.AsMemory(0, read), token);
             }
-            return total == size && (crc ^ uint.MaxValue) == checksum;
+            return total == size && crc.GetCurrentHashAsUInt32() == checksum;
         }
         finally { ArrayPool<byte>.Shared.Return(buffer); }
     }
@@ -141,7 +150,6 @@ public sealed class ModInventory
     {
         using var sha = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
         using var md5 = IncrementalHash.CreateHash(HashAlgorithmName.MD5);
-        using var giants = IncrementalHash.CreateHash(HashAlgorithmName.MD5);
         var buffer = ArrayPool<byte>.Shared.Rent(128 * 1024);
         try
         {
@@ -150,10 +158,11 @@ public sealed class ModInventory
             {
                 sha.AppendData(buffer, 0, read);
                 md5.AppendData(buffer, 0, read);
-                giants.AppendData(buffer, 0, read);
             }
-            giants.AppendData(Encoding.UTF8.GetBytes(stem));
-            return (Convert.ToHexString(sha.GetHashAndReset()), Convert.ToHexString(md5.GetHashAndReset()), Convert.ToHexString(giants.GetHashAndReset()));
+            // GIANTS = MD5(archive bytes ‖ UTF-8 filename stem). Reuse one MD5 digest stream.
+            var plainMd5 = Convert.ToHexString(md5.GetCurrentHash());
+            md5.AppendData(Encoding.UTF8.GetBytes(stem));
+            return (Convert.ToHexString(sha.GetHashAndReset()), plainMd5, Convert.ToHexString(md5.GetHashAndReset()));
         }
         finally { ArrayPool<byte>.Shared.Return(buffer); }
     }

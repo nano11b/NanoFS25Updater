@@ -4,11 +4,13 @@ using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Shapes;
+using System.Windows.Threading;
 
 namespace NanoFS25Updater.App;
 
 /// <summary>
 /// Draws a strand of Christmas lights around the outer edge of the shell.
+/// Rebuilds are debounced so continuous resize does not thrash the visual tree.
 /// </summary>
 public sealed class HolidayLightsOverlay : Canvas
 {
@@ -23,12 +25,18 @@ public sealed class HolidayLightsOverlay : Canvas
 
     private Size _lastSize;
     private bool _wired;
+    private readonly DispatcherTimer _debounce = new() { Interval = TimeSpan.FromMilliseconds(120) };
 
     public HolidayLightsOverlay()
     {
         IsHitTestVisible = false;
         ClipToBounds = true;
         SnapsToDevicePixels = true;
+        _debounce.Tick += (_, _) =>
+        {
+            _debounce.Stop();
+            Rebuild();
+        };
         Loaded += (_, _) =>
         {
             if (_wired) return;
@@ -39,25 +47,31 @@ public sealed class HolidayLightsOverlay : Canvas
         Unloaded += (_, _) =>
         {
             SizeChanged -= OnSizeChanged;
+            _debounce.Stop();
             Children.Clear();
             _wired = false;
             _lastSize = default;
         };
     }
 
-    private void OnSizeChanged(object sender, SizeChangedEventArgs e) => Rebuild();
+    private void OnSizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        _debounce.Stop();
+        _debounce.Start();
+    }
 
     private void Rebuild()
     {
         var size = new Size(ActualWidth, ActualHeight);
         if (size.Width < 40 || size.Height < 40) return;
-        if (Math.Abs(size.Width - _lastSize.Width) < 1 && Math.Abs(size.Height - _lastSize.Height) < 1
+        // Ignore sub-pixel jitter and tiny continuous resizes.
+        if (Math.Abs(size.Width - _lastSize.Width) < 4 && Math.Abs(size.Height - _lastSize.Height) < 4
             && Children.Count > 0) return;
         _lastSize = size;
         Children.Clear();
 
         const double inset = 7;
-        const double spacing = 28;
+        const double spacing = 32;
         double left = inset, top = inset, right = size.Width - inset, bottom = size.Height - inset;
         int index = 0;
 
@@ -73,7 +87,8 @@ public sealed class HolidayLightsOverlay : Canvas
                 StrokeThickness = 0.6,
                 Opacity = 0.55,
                 RenderTransformOrigin = new Point(0.5, 0.5),
-                RenderTransform = new ScaleTransform(1, 1)
+                RenderTransform = new ScaleTransform(1, 1),
+                CacheMode = new BitmapCache(1.0)
             };
             SetLeft(bulb, x - 3.5);
             SetTop(bulb, y - 3.5);
@@ -98,7 +113,7 @@ public sealed class HolidayLightsOverlay : Canvas
                 BeginTime = TimeSpan.FromSeconds(delay + 0.1)
             };
             scale.KeyFrames.Add(new LinearDoubleKeyFrame(0.92, KeyTime.FromTimeSpan(TimeSpan.Zero)));
-            scale.KeyFrames.Add(new LinearDoubleKeyFrame(1.18, KeyTime.FromTimeSpan(TimeSpan.FromSeconds(0.7))));
+            scale.KeyFrames.Add(new LinearDoubleKeyFrame(1.12, KeyTime.FromTimeSpan(TimeSpan.FromSeconds(0.7))));
             scale.KeyFrames.Add(new LinearDoubleKeyFrame(0.95, KeyTime.FromTimeSpan(TimeSpan.FromSeconds(1.5))));
             scale.KeyFrames.Add(new LinearDoubleKeyFrame(0.92, KeyTime.FromTimeSpan(TimeSpan.FromSeconds(2.3))));
             ((ScaleTransform)bulb.RenderTransform).BeginAnimation(ScaleTransform.ScaleXProperty, scale);
