@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Started the 1.3.0 overhaul: settings schema migration with a profiles list, typed readiness/status tones, safer complete-pack fallback confirmation, persistent HTTP 5xx offline-cache handling, scoped feed-code env vars, Join Server launch helper (copies the live server name), per-archive resume keys, EWMA download speeds with aggregate ETA, faster ZIP CRC checks, Needs attention mod filter with detail explanations, and dashboard readiness presentation. See `docs/OVERHAUL_1.3.0.md`.
+- Started the 1.3.0 overhaul: settings schema/profile migration, readiness tones, pack-fallback confirmation, 5xx offline cache, scoped feed codes, Join Server clipboard helper, per-archive resume keys, EWMA speeds + aggregate ETA, faster ZIP CRC, Needs attention mod filter/details, dashboard readiness card, server profile switch/duplicate/export UI, and a safer named theme token map. See `docs/OVERHAUL_1.3.0.md`.
 
 ## 1.2.3
 

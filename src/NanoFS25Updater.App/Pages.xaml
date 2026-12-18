@@ -321,12 +321,26 @@
 
   <Border Style="{StaticResource Card}" Margin="0,0,0,12" Padding="16,14" Visibility="{Binding ShowSettingsServer, Converter={StaticResource Visible}}"><StackPanel>
     <TextBlock Text="Server Configuration" Style="{StaticResource Section}" Margin="0,0,0,8"/>
+    <TextBlock Text="Server profiles" Style="{StaticResource Subtle}" FontWeight="SemiBold" Margin="0,0,0,6"/>
+    <TextBlock Text="Switching profiles does not change the game’s active mods directory until you explicitly edit it." Style="{StaticResource Subtle}" Margin="0,0,0,8"/>
+    <DockPanel Margin="0,0,0,8">
+      <WrapPanel DockPanel.Dock="Right" Margin="8,0,0,0">
+        <Button Content="Switch" Command="{Binding SwitchServerProfileCommand}" Margin="0,0,8,0" Style="{StaticResource Primary}" IsEnabled="{Binding SettingsActionsEnabled}" ToolTip="Activate the selected server profile"/>
+        <Button Content="Duplicate" Command="{Binding DuplicateServerProfileCommand}" Margin="0,0,8,0" Style="{StaticResource Secondary}" IsEnabled="{Binding SettingsActionsEnabled}" ToolTip="Copy the active profile for another server"/>
+        <Button Content="Export" Command="{Binding ExportServerProfileCommand}" Style="{StaticResource Secondary}" IsEnabled="{Binding SettingsActionsEnabled}" ToolTip="Export non-secret profile settings as JSON"/>
+      </WrapPanel>
+      <ComboBox ItemsSource="{Binding ServerProfileChoices}" SelectedValue="{Binding SelectedServerProfileId}"
+                SelectedValuePath="Id" DisplayMemberPath="Label" MinHeight="33" HorizontalAlignment="Stretch"
+                AutomationProperties.Name="Server profile"/>
+    </DockPanel>
     <Border Style="{StaticResource StatusChip}" HorizontalAlignment="Left" Margin="0,0,0,8">
       <StackPanel>
         <TextBlock Text="{Binding SettingsConnectionStatus}" FontSize="13" FontWeight="SemiBold"/>
         <TextBlock Text="{Binding SettingsConnectionDetail}" Style="{StaticResource Subtle}" FontSize="12"/>
       </StackPanel>
     </Border>
+    <TextBlock Text="Server display name" Style="{StaticResource Subtle}" Margin="0,0,0,4"/>
+    <TextBox Style="{StaticResource SettingsInput}" Text="{Binding SettingsDisplayName, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Server display name" Margin="0,0,0,8"/>
     <TextBlock Text="Server base address" Style="{StaticResource Subtle}" Margin="0,0,0,4"/>
     <DockPanel Margin="0,0,0,4">
       <Button DockPanel.Dock="Right" Content="Copy path" Margin="8,0,0,0" Command="{Binding CopyPathCommand}" CommandParameter="{Binding ServerAddress}" ToolTip="Copy the server address" AutomationProperties.Name="Copy server address"/>
