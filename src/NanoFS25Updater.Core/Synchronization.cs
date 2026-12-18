@@ -29,7 +29,8 @@ public sealed record SyncPaths(string Mods, string Root)
 }
 
 public sealed class Synchronizer(IServerProvider server, TransferClient transfers, ModInventory inventory,
-    SyncPaths paths, Func<bool> isGameRunning, Action<string, string>? log = null, Func<IReadOnlyDictionary<string, PlatformMod>>? platform = null)
+    SyncPaths paths, Func<bool> isGameRunning, Action<string, string>? log = null,
+    Func<IReadOnlyDictionary<string, PlatformMod>>? platform = null, SharedModCache? sharedCache = null)
 {
     private sealed record CacheEntry(string Fingerprint, string Sha256);
     private sealed record Transaction(string Name, string Stage, string? Backup, string? OldHash, string NewHash, ManagedMod? Managed = null);
@@ -96,9 +97,18 @@ public sealed class Synchronizer(IServerProvider server, TransferClient transfer
                 {
                     downloads[row.FileName] = (destination, await ValidateAsync(destination, row.Remote, cancellation));
                     progress?.Report(new(row.FileName, "Reused verified download", Finished: Interlocked.Increment(ref done), Count: pending.Length));
+                    await RememberSharedAsync(destination, downloads[row.FileName].Mod, row.Remote, cancellation);
                     return;
                 }
                 catch (UpdaterException) { FileSafety.RejectLinks(destination); File.Delete(destination); }
+            }
+            if (sharedCache is not null
+                && await TryReuseSharedAsync(row.Remote, destination, cancellation) is { } shared)
+            {
+                downloads[row.FileName] = shared;
+                progress?.Report(new(row.FileName, "Reused shared cache", Finished: Interlocked.Increment(ref done), Count: pending.Length));
+                log?.Invoke("download", $"Reused shared cache for {row.FileName}.");
+                return;
             }
             if (!catalog.Individuals.TryGetValue(row.FileName, out var uri) || !server.Profile.SameOrigin(uri))
             {
@@ -112,8 +122,10 @@ public sealed class Synchronizer(IServerProvider server, TransferClient transfer
                 var resumeKey = TransferKeys.ForArchive(uri, row.Remote!.ServerHash, row.Remote.Size);
                 await transfers.DownloadAsync(uri, destination, resumeKey, ModInventory.MaxModBytes,
                     downloadOptions, progress, row.FileName, cancellation, bandwidth: bandwidth, ranges: ranges);
-                downloads[row.FileName] = (destination, await ValidateAsync(destination, row.Remote!, cancellation));
+                var verified = await ValidateAsync(destination, row.Remote!, cancellation);
+                downloads[row.FileName] = (destination, verified);
                 progress?.Report(new(row.FileName, "Verified archive", Finished: Interlocked.Increment(ref done), Count: pending.Length));
+                await RememberSharedAsync(destination, verified, row.Remote, cancellation);
             }
             catch (Exception ex) when (ex is IOException or UpdaterException)
             {
@@ -242,7 +254,9 @@ public sealed class Synchronizer(IServerProvider server, TransferClient transfer
                         if (!await ModInventory.ValidatePayloadAsync(content, entry.Length, entry.Crc32, token, output))
                             throw new UpdaterException("A file in the complete mod pack failed its ZIP integrity check.");
                     }
-                    downloads[row.FileName] = (target, await ValidateAsync(target, row.Remote!, token));
+                    var verified = await ValidateAsync(target, row.Remote!, token);
+                    downloads[row.FileName] = (target, verified);
+                    await RememberSharedAsync(target, verified, row.Remote!, token);
                 }
             }
 
@@ -292,6 +306,36 @@ public sealed class Synchronizer(IServerProvider server, TransferClient transfer
         if (outcome is not (ModStatus.UpToDate or ModStatus.UnableToVerify))
             throw new UpdaterException($"{mod.FileName} failed archive, version, or checksum verification.");
         return inspected;
+    }
+
+    private async Task<(string Path, LocalMod Mod)?> TryReuseSharedAsync(RemoteMod remote, string destination, CancellationToken token)
+    {
+        if (sharedCache is null || remote.FileName is null) return null;
+        try
+        {
+            var hit = await sharedCache.TryResolveAsync(null, remote.ServerHash, remote.Algorithm, token);
+            if (hit is null) return null;
+            await sharedCache.CopyToAsync(hit.Sha256, destination, token);
+            return (destination, await ValidateAsync(destination, remote, token));
+        }
+        catch (Exception ex) when (ex is IOException or UpdaterException)
+        {
+            log?.Invoke("warning", $"Shared cache reuse failed for {remote.FileName}: {ex.Message}");
+            return null;
+        }
+    }
+
+    private async Task RememberSharedAsync(string file, LocalMod mod, RemoteMod remote, CancellationToken token)
+    {
+        if (sharedCache is null || mod.Sha256 is null) return;
+        try
+        {
+            await sharedCache.PutAsync(file, mod.Sha256, remote.FileName ?? mod.FileName, remote.ServerHash, remote.Algorithm, token);
+        }
+        catch (Exception ex) when (ex is IOException or UpdaterException)
+        {
+            log?.Invoke("warning", $"Shared cache store failed for {mod.FileName}: {ex.Message}");
+        }
     }
 
     public async Task<IReadOnlyList<BackupRecord>> BackupsAsync(CancellationToken token)

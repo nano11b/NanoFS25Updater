@@ -19,14 +19,29 @@
     </StackPanel>
 </Border>
     <Border Style="{StaticResource Card}" Margin="0,12,0,0" Padding="14,12">
-      <DockPanel LastChildFill="True">
-        <Ellipse DockPanel.Dock="Left" Height="10" Width="10" Margin="0,0,10,0" VerticalAlignment="Center" Fill="{Binding ReadinessTone, Converter={StaticResource ToneBrush}}"/>
-        <TextBlock DockPanel.Dock="Right" Text="{Binding ApplicationUpdateStatus}" Style="{StaticResource Subtle}" Margin="12,0,0,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
-        <StackPanel>
-          <TextBlock Text="{Binding Readiness}" FontWeight="SemiBold" FontSize="16"/>
-          <TextBlock Text="{Binding ChangeSummary}" Style="{StaticResource Subtle}" Margin="0,3,0,0"/>
-        </StackPanel>
-      </DockPanel>
+      <StackPanel>
+        <DockPanel LastChildFill="True">
+          <Ellipse DockPanel.Dock="Left" Height="10" Width="10" Margin="0,0,10,0" VerticalAlignment="Center" Fill="{Binding ReadinessTone, Converter={StaticResource ToneBrush}}"/>
+          <TextBlock DockPanel.Dock="Right" Text="{Binding ApplicationUpdateStatus}" Style="{StaticResource Subtle}" Margin="12,0,0,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+          <StackPanel>
+            <TextBlock Text="{Binding Readiness}" FontWeight="SemiBold" FontSize="16"/>
+            <TextBlock Text="{Binding ChangeSummary}" Style="{StaticResource Subtle}" Margin="0,3,0,0"/>
+          </StackPanel>
+        </DockPanel>
+        <ItemsControl ItemsSource="{Binding ReadinessChecklist}" Margin="0,10,0,0">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate>
+              <DockPanel Margin="0,3">
+                <TextBlock DockPanel.Dock="Right" Text="{Binding State}" Style="{StaticResource Subtle}" Margin="8,0,0,0"/>
+                <StackPanel>
+                  <TextBlock Text="{Binding Label}" FontSize="13" FontWeight="SemiBold"/>
+                  <TextBlock Text="{Binding Detail}" Style="{StaticResource Subtle}" FontSize="12" TextWrapping="Wrap"/>
+                </StackPanel>
+              </DockPanel>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </StackPanel>
     </Border>
     <Border Style="{StaticResource WarningBanner}" Margin="0,12,0,0" Visibility="{Binding GameVersionNote, Converter={StaticResource NonEmpty}}">
       <TextBlock Text="{Binding GameVersionNote}" TextWrapping="Wrap"/>
@@ -85,6 +100,57 @@
         <TextBlock Text="{Binding Name}" FontSize="13"/></DockPanel>
       </DataTemplate></ItemsControl.ItemTemplate></ItemsControl></StackPanel></Border>
 </StackPanel></ScrollViewer></DataTemplate>
+<DataTemplate x:Key="ServersPage"><DockPanel Margin="24,20,24,25">
+  <StackPanel DockPanel.Dock="Top">
+    <TextBlock Text="Configured server profiles. Live status is shown for the active profile; others use the last cached check (no background polling)." Style="{StaticResource PageDescription}" Margin="0,0,0,10"/>
+    <WrapPanel Margin="0,0,0,10">
+      <TextBox Width="220" Style="{StaticResource SearchField}" Text="{Binding ServerBrowserSearch, UpdateSourceTrigger=PropertyChanged}"
+               AutomationProperties.Name="Search servers" ToolTip="Search by name, group, or id" Margin="0,0,8,7"/>
+      <ComboBox Width="160" ItemsSource="{Binding ServerBrowserFilters}" SelectedItem="{Binding ServerBrowserFilter}"
+                AutomationProperties.Name="Filter servers" Margin="0,0,8,7"/>
+      <Button Content="Refresh list" Command="{Binding RefreshServerBrowserListCommand}" Margin="0,0,8,7"
+              Style="{StaticResource Secondary}" ToolTip="Rebuild the browser from saved profiles, cached snapshots, and active live status"/>
+      <Button Content="Add in Settings" Command="{Binding NavigateCommand}" CommandParameter="Settings" Margin="0,0,8,7"
+              Style="{StaticResource Secondary}" ToolTip="Open Server Profiles settings"/>
+    </WrapPanel>
+    <Border Style="{StaticResource EmptyState}" Margin="0,0,0,10" Visibility="{Binding ServerBrowserEmpty, Converter={StaticResource Visible}}">
+      <StackPanel>
+        <TextBlock Text="No servers match this filter" Style="{StaticResource EmptyStateTitle}"/>
+        <TextBlock Text="Clear the search or add a profile under Settings → Server Profiles." Style="{StaticResource Subtle}" Margin="0,4,0,0"/>
+      </StackPanel>
+    </Border>
+  </StackPanel>
+  <DataGrid ItemsSource="{Binding FilteredServerBrowser}" AutoGenerateColumns="False" IsReadOnly="True"
+            SelectionMode="Single" HeadersVisibility="Column" CanUserAddRows="False"
+            AutomationProperties.Name="Configured servers">
+    <DataGrid.Columns>
+      <DataGridTextColumn Header="Server" Binding="{Binding Name}" Width="2*" MinWidth="120"/>
+      <DataGridTextColumn Header="Status" Binding="{Binding Status}" Width="*" MinWidth="100"/>
+      <DataGridTextColumn Header="Map" Binding="{Binding Map}" Width="*" MinWidth="80"/>
+      <DataGridTextColumn Header="Players" Binding="{Binding Players}" Width="90"/>
+      <DataGridTextColumn Header="Version" Binding="{Binding GameVersion}" Width="90"/>
+      <DataGridTextColumn Header="Mods" Binding="{Binding RequiredMods}" Width="70"/>
+      <DataGridTextColumn Header="Compatibility" Binding="{Binding Compatibility}" Width="*" MinWidth="100"/>
+      <DataGridTextColumn Header="Pending" Binding="{Binding PendingSize}" Width="90"/>
+      <DataGridTextColumn Header="Last check" Binding="{Binding LastCheck}" Width="120"/>
+      <DataGridTextColumn Header="Group" Binding="{Binding Group}" Width="90"/>
+      <DataGridTemplateColumn Header="Actions" Width="150">
+        <DataGridTemplateColumn.CellTemplate>
+          <DataTemplate>
+            <StackPanel Orientation="Horizontal">
+              <Button Content="Open" Margin="0,0,6,0" MinHeight="26" Padding="8,2"
+                      Command="{Binding DataContext.ActivateServerFromBrowserCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"
+                      CommandParameter="{Binding Id}" ToolTip="Switch to this profile and open live Server details"/>
+              <Button Content="★" MinHeight="26" Padding="8,2"
+                      Command="{Binding DataContext.FavoriteServerFromBrowserCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"
+                      CommandParameter="{Binding Id}" ToolTip="Toggle favorite"/>
+            </StackPanel>
+          </DataTemplate>
+        </DataGridTemplateColumn.CellTemplate>
+      </DataGridTemplateColumn>
+    </DataGrid.Columns>
+  </DataGrid>
+</DockPanel></DataTemplate>
 <DataTemplate x:Key="ServerPage"><ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"><StackPanel Margin="24,20,24,25">
   <TextBlock Text="Live feed details, versions, and download capability for the dedicated server." Style="{StaticResource PageDescription}" Margin="0,0,0,12"/>
   <Border Style="{StaticResource WarningBanner}" Margin="0,0,0,12" Visibility="{Binding GameVersionNote, Converter={StaticResource NonEmpty}}">
@@ -124,6 +190,44 @@
     </ItemsControl>
   </StackPanel></Border>
   <Border Style="{StaticResource Card}" Margin="0,0,0,12"><StackPanel>
+    <DockPanel Margin="0,0,0,8">
+      <Button DockPanel.Dock="Right" Content="Refresh history" Command="{Binding RefreshServerIntelligenceCommand}"
+              Style="{StaticResource Secondary}" Margin="8,0,0,0"/>
+      <TextBlock Text="History windows" Style="{StaticResource Section}" VerticalAlignment="Center"/>
+    </DockPanel>
+    <TextBlock Text="{Binding ServerHistoryHonesty}" Style="{StaticResource Subtle}" Margin="0,0,0,8" TextWrapping="Wrap"/>
+    <ItemsControl ItemsSource="{Binding ServerHistoryWindows}">
+      <ItemsControl.ItemTemplate>
+        <DataTemplate>
+          <Border Style="{StaticResource StatusChip}" Margin="0,0,8,8" Padding="10,8">
+            <StackPanel>
+              <TextBlock Text="{Binding WindowLabel}" FontWeight="SemiBold"/>
+              <TextBlock Text="{Binding OnlineLabel}" Style="{StaticResource Subtle}" FontSize="12"/>
+              <TextBlock Text="{Binding LatencyLabel}" Style="{StaticResource Subtle}" FontSize="12"/>
+              <TextBlock Text="{Binding FingerprintChanges, StringFormat=Fingerprint changes: {0}}" Style="{StaticResource Subtle}" FontSize="12"/>
+            </StackPanel>
+          </Border>
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+      <ItemsControl.ItemsPanel>
+        <ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate>
+      </ItemsControl.ItemsPanel>
+    </ItemsControl>
+    <TextBlock Text="Manifest changes" Style="{StaticResource Subtle}" FontWeight="SemiBold" Margin="0,8,0,6"/>
+    <TextBlock Text="No fingerprint changes recorded yet." Style="{StaticResource Subtle}"
+               Visibility="{Binding ServerChangesEmpty, Converter={StaticResource Visible}}"/>
+    <ItemsControl ItemsSource="{Binding ServerChangeEvents}">
+      <ItemsControl.ItemTemplate>
+        <DataTemplate>
+          <DockPanel Margin="0,2">
+            <TextBlock DockPanel.Dock="Right" Text="{Binding At, StringFormat=g}" Style="{StaticResource Subtle}" Margin="8,0,0,0"/>
+            <TextBlock Text="{Binding Summary}" Style="{StaticResource Subtle}" TextWrapping="Wrap"/>
+          </DockPanel>
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
+  </StackPanel></Border>
+  <Border Style="{StaticResource Card}" Margin="0,0,0,12"><StackPanel>
     <TextBlock Text="Versions" Style="{StaticResource Section}" Margin="0,0,0,10"/>
     <Grid Margin="0,4,0,4"><Grid.ColumnDefinitions><ColumnDefinition Width="120"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions><TextBlock Text="Game version" Style="{StaticResource Subtle}" /> <TextBlock Text="{Binding GameVersion}"  Grid.Column="1" FontSize="13" FontWeight="SemiBold"/></Grid>
     <Grid Margin="0,4,0,4"><Grid.ColumnDefinitions><ColumnDefinition Width="120"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions><TextBlock Text="Installed game" Style="{StaticResource Subtle}" /> <TextBlock Text="{Binding LocalGameVersion}"  Grid.Column="1" FontSize="13" FontWeight="SemiBold"/></Grid>
@@ -140,6 +244,73 @@
     </StackPanel>
   </Border>
 </StackPanel></ScrollViewer></DataTemplate>
+<DataTemplate x:Key="ModLibraryPage"><DockPanel Margin="24,20,24,25">
+  <StackPanel DockPanel.Dock="Top">
+    <TextBlock Text="Index of known local archives and cached server listings, plus named collection profiles." Style="{StaticResource PageDescription}" Margin="0,0,0,10"/>
+    <TextBlock Text="{Binding ModLibrarySummary}" Style="{StaticResource Subtle}" Margin="0,0,0,10"/>
+    <WrapPanel Margin="0,0,0,10">
+      <TextBox Width="220" Style="{StaticResource SearchField}" Text="{Binding ModLibrarySearch, UpdateSourceTrigger=PropertyChanged}"
+               AutomationProperties.Name="Search mod library" ToolTip="Search by name, file, or version" Margin="0,0,8,7"/>
+      <ComboBox Width="160" ItemsSource="{Binding ModLibraryFilters}" SelectedItem="{Binding ModLibraryFilter}"
+                AutomationProperties.Name="Filter mod library" Margin="0,0,8,7"/>
+      <Button Content="Refresh index" Command="{Binding RefreshModLibraryListCommand}" Margin="0,0,8,7"
+              Style="{StaticResource Secondary}" ToolTip="Rebuild from the current sync plan or cached inventory"/>
+      <Button Content="Open Mod Manager" Command="{Binding NavigateCommand}" CommandParameter="Mod Manager" Margin="0,0,8,7"
+              Style="{StaticResource Secondary}" ToolTip="Compare and synchronize against the active server"/>
+    </WrapPanel>
+    <Border Style="{StaticResource Card}" Margin="0,0,0,12" Padding="14,12">
+      <StackPanel>
+        <TextBlock Text="Collections" Style="{StaticResource Section}" Margin="0,0,0,6"/>
+        <TextBlock Text="{Binding ModCollectionCompatibility}" Style="{StaticResource Subtle}" Margin="0,0,0,8"/>
+        <DockPanel Margin="0,0,0,8">
+          <WrapPanel DockPanel.Dock="Right" Margin="8,0,0,0">
+            <Button Content="Capture index" Command="{Binding CaptureLibraryIntoCollectionCommand}" Margin="0,0,8,0"
+                    Style="{StaticResource Secondary}" ToolTip="Replace the selected collection with every ZIP currently in the library index"/>
+            <Button Content="Import" Command="{Binding ImportModCollectionCommand}" Margin="0,0,8,0" Style="{StaticResource Secondary}"/>
+            <Button Content="Export" Command="{Binding ExportModCollectionCommand}" Style="{StaticResource Secondary}"/>
+          </WrapPanel>
+          <ComboBox ItemsSource="{Binding ModCollections}" SelectedValue="{Binding SelectedModCollectionId}"
+                    SelectedValuePath="Id" DisplayMemberPath="Name" MinHeight="33"
+                    AutomationProperties.Name="Mod collection"/>
+        </DockPanel>
+        <WrapPanel>
+          <TextBox Width="200" Style="{StaticResource SettingsInput}" Text="{Binding NewModCollectionName, UpdateSourceTrigger=PropertyChanged}"
+                   Margin="0,0,8,7" AutomationProperties.Name="New collection name" ToolTip="Name for a new collection"/>
+          <Button Content="Add collection" Command="{Binding CreateModCollectionCommand}" Margin="0,0,8,7" Style="{StaticResource Secondary}"/>
+          <Button Content="Remove" Command="{Binding DeleteModCollectionCommand}" Margin="0,0,8,7" Style="{StaticResource Destructive}"/>
+        </WrapPanel>
+      </StackPanel>
+    </Border>
+    <Border Style="{StaticResource EmptyState}" Margin="0,0,0,10" Visibility="{Binding ModLibraryEmpty, Converter={StaticResource Visible}}">
+      <StackPanel>
+        <TextBlock Text="No archives in this view" Style="{StaticResource EmptyStateTitle}"/>
+        <TextBlock Text="Check the active server or clear the search filter to see indexed ZIPs." Style="{StaticResource Subtle}" Margin="0,4,0,0"/>
+      </StackPanel>
+    </Border>
+  </StackPanel>
+  <DataGrid ItemsSource="{Binding FilteredModLibrary}" AutoGenerateColumns="False" IsReadOnly="True"
+            SelectionMode="Single" HeadersVisibility="Column" CanUserAddRows="False"
+            AutomationProperties.Name="Mod library archives">
+    <DataGrid.Columns>
+      <DataGridTextColumn Header="Name" Binding="{Binding Name}" Width="2*" MinWidth="120"/>
+      <DataGridTextColumn Header="File" Binding="{Binding FileName}" Width="*" MinWidth="100"/>
+      <DataGridTextColumn Header="Version" Binding="{Binding Version}" Width="90"/>
+      <DataGridTextColumn Header="Source" Binding="{Binding Source}" Width="90"/>
+      <DataGridTextColumn Header="Integrity" Binding="{Binding Integrity}" Width="110"/>
+      <DataGridTextColumn Header="Association" Binding="{Binding Association}" Width="*" MinWidth="120"/>
+      <DataGridTextColumn Header="Size" Binding="{Binding SizeLabel}" Width="90"/>
+      <DataGridTemplateColumn Header="Collection" Width="90">
+        <DataGridTemplateColumn.CellTemplate>
+          <DataTemplate>
+            <Button Content="Add" MinHeight="26" Padding="8,2"
+                    Command="{Binding DataContext.AddLibrarySelectionToCollectionCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"
+                    CommandParameter="{Binding FileName}" ToolTip="Add this archive to the selected collection"/>
+          </DataTemplate>
+        </DataGridTemplateColumn.CellTemplate>
+      </DataGridTemplateColumn>
+    </DataGrid.Columns>
+  </DataGrid>
+</DockPanel></DataTemplate>
 <DataTemplate x:Key="ModsPage"><DockPanel Margin="24,20,24,25"><StackPanel DockPanel.Dock="Top">
     <TextBlock Text="Compare local ZIPs with the server manifest, then verify or synchronize." Style="{StaticResource PageDescription}" Margin="0,0,0,10"/>
     <WrapPanel>
@@ -257,6 +428,40 @@
       </StackPanel>
     </Border>
 </StackPanel><DataGrid ItemsSource="{Binding FilteredBackups}" SelectedItem="{Binding SelectedBackup}" AutomationProperties.Name="Mod backups"><DataGrid.Columns><DataGridTextColumn Header="Filename" Binding="{Binding FileName}" Width="2*"/><DataGridTextColumn Header="Reason" Binding="{Binding Reason}" Width="*"/><DataGridTextColumn Header="Integrity" Binding="{Binding Integrity}" Width="120"/><DataGridTextColumn Header="Size" Binding="{Binding SizeLabel}" Width="90"/><DataGridTextColumn Header="Created" Binding="{Binding CreatedAtLocal}" Width="160"/></DataGrid.Columns></DataGrid></DockPanel></DataTemplate>
+<DataTemplate x:Key="StoragePage"><DockPanel Margin="24,20,24,25">
+  <StackPanel DockPanel.Dock="Top">
+    <TextBlock Text="Local disk usage for mods, caches, and backups. Cleanup below is a preview only — nothing is deleted automatically." Style="{StaticResource PageDescription}" Margin="0,0,0,10"/>
+    <WrapPanel Margin="0,0,0,10">
+      <Button Content="Refresh" Command="{Binding RefreshStorageViewCommand}" Margin="0,0,8,7" Style="{StaticResource Secondary}" ToolTip="Re-measure folders on disk"/>
+      <Border Style="{StaticResource StatusChip}" Margin="0,0,8,7"><StackPanel>
+        <TextBlock Text="Tracked total" Style="{StaticResource Subtle}" FontSize="11"/>
+        <TextBlock Text="{Binding StorageTotal}" FontSize="13" FontWeight="SemiBold"/>
+      </StackPanel></Border>
+      <Border Style="{StaticResource StatusChip}" Margin="0,0,8,7"><StackPanel>
+        <TextBlock Text="Free space" Style="{StaticResource Subtle}" FontSize="11"/>
+        <TextBlock Text="{Binding StorageFree}" FontSize="13" FontWeight="SemiBold"/>
+      </StackPanel></Border>
+    </WrapPanel>
+    <TextBlock Text="{Binding StorageCleanupPreview}" Style="{StaticResource Subtle}" Margin="0,0,0,10"/>
+    <Border Style="{StaticResource EmptyState}" Margin="0,0,0,10" Visibility="{Binding StorageEmpty, Converter={StaticResource Visible}}">
+      <StackPanel>
+        <TextBlock Text="No measured storage yet" Style="{StaticResource EmptyStateTitle}"/>
+        <TextBlock Text="Select a mods folder and refresh after checking or synchronizing a server." Style="{StaticResource Subtle}" Margin="0,4,0,0"/>
+      </StackPanel>
+    </Border>
+  </StackPanel>
+  <DataGrid ItemsSource="{Binding StorageBuckets}" AutoGenerateColumns="False" IsReadOnly="True"
+            SelectionMode="Single" HeadersVisibility="Column" CanUserAddRows="False"
+            AutomationProperties.Name="Storage usage">
+    <DataGrid.Columns>
+      <DataGridTextColumn Header="Location" Binding="{Binding Name}" Width="*" MinWidth="140"/>
+      <DataGridTextColumn Header="Path" Binding="{Binding FolderPath}" Width="2*" MinWidth="180"/>
+      <DataGridTextColumn Header="Files" Binding="{Binding FileCount}" Width="70"/>
+      <DataGridTextColumn Header="Size" Binding="{Binding SizeLabel}" Width="90"/>
+      <DataGridTextColumn Header="Notes" Binding="{Binding Note}" Width="*" MinWidth="140"/>
+    </DataGrid.Columns>
+  </DataGrid>
+</DockPanel></DataTemplate>
 <DataTemplate x:Key="ActivityPage"><DockPanel Margin="24,20,24,25"><StackPanel DockPanel.Dock="Top">
     <TextBlock Text="Recent updater events with local timestamps." Style="{StaticResource PageDescription}" Margin="0,0,0,10"/>
     <WrapPanel>
@@ -366,7 +571,7 @@
 
   <Border Style="{StaticResource Card}" Margin="0,0,0,12" Padding="16,14" Visibility="{Binding ShowSettingsServer, Converter={StaticResource Visible}}"><StackPanel>
     <TextBlock Text="Server Profiles" Style="{StaticResource Section}" Margin="0,0,0,8"/>
-    <TextBlock Text="Switching profiles does not change the game’s active mods directory until you explicitly edit it." Style="{StaticResource Subtle}" Margin="0,0,0,8"/>
+    <TextBlock Text="Switching profiles does not change the game’s active mods directory until you explicitly edit it. Removing a profile never deletes local mods." Style="{StaticResource Subtle}" Margin="0,0,0,8"/>
     <DockPanel Margin="0,0,0,8">
       <WrapPanel DockPanel.Dock="Right" Margin="8,0,0,0">
         <Button Content="Switch" Command="{Binding SwitchServerProfileCommand}" Margin="0,0,8,0" Style="{StaticResource Primary}" IsEnabled="{Binding SettingsActionsEnabled}" ToolTip="Activate the selected server profile"/>
@@ -378,6 +583,27 @@
                 SelectedValuePath="Id" DisplayMemberPath="Label" MinHeight="33" HorizontalAlignment="Stretch"
                 AutomationProperties.Name="Server profile"/>
     </DockPanel>
+    <TextBlock Text="New or rename display name" Style="{StaticResource Subtle}" Margin="0,0,0,4"/>
+    <TextBox Style="{StaticResource SettingsInput}" Text="{Binding NewServerProfileName, UpdateSourceTrigger=PropertyChanged}"
+             AutomationProperties.Name="New or rename server profile name" Margin="0,0,0,8"
+             ToolTip="Used when adding or renaming a server profile"/>
+    <WrapPanel Margin="0,0,0,10">
+      <Button Content="Add profile" Command="{Binding AddServerProfileCommand}" Margin="0,0,8,7" Style="{StaticResource Secondary}" IsEnabled="{Binding SettingsActionsEnabled}" ToolTip="Create a new empty server profile"/>
+      <Button Content="Rename" Command="{Binding RenameServerProfileCommand}" Margin="0,0,8,7" Style="{StaticResource Secondary}" IsEnabled="{Binding SettingsActionsEnabled}" ToolTip="Rename the selected profile"/>
+      <Button Content="Favorite" Command="{Binding ToggleFavoriteServerProfileCommand}" Margin="0,0,8,7" Style="{StaticResource Secondary}" IsEnabled="{Binding SettingsActionsEnabled}" ToolTip="Toggle favorite for the selected profile"/>
+      <Button Content="Move up" Command="{Binding MoveServerProfileCommand}" CommandParameter="up" Margin="0,0,8,7" Style="{StaticResource Secondary}" IsEnabled="{Binding SettingsActionsEnabled}" ToolTip="Move the selected profile earlier in the ordered list"/>
+      <Button Content="Move down" Command="{Binding MoveServerProfileCommand}" CommandParameter="down" Margin="0,0,8,7" Style="{StaticResource Secondary}" IsEnabled="{Binding SettingsActionsEnabled}" ToolTip="Move the selected profile later in the ordered list"/>
+      <Button Content="Set default" Command="{Binding SetDefaultServerProfileCommand}" Margin="0,0,8,7" Style="{StaticResource Secondary}" IsEnabled="{Binding SettingsActionsEnabled}" ToolTip="Use the selected profile as the default (upgrades will not overwrite it)"/>
+      <Button Content="Remove" Command="{Binding RemoveServerProfileCommand}" Margin="0,0,8,7" Style="{StaticResource Destructive}" IsEnabled="{Binding SettingsActionsEnabled}" ToolTip="Remove the selected profile without deleting mods"/>
+    </WrapPanel>
+    <TextBlock Text="Group label" Style="{StaticResource Subtle}" Margin="0,0,0,4"/>
+    <TextBox Style="{StaticResource SettingsInput}" Text="{Binding SettingsGroup, UpdateSourceTrigger=PropertyChanged}"
+             AutomationProperties.Name="Server profile group" Margin="0,0,0,8"
+             ToolTip="Optional group shown in the Servers browser (save settings to apply)"/>
+    <TextBlock Text="Icon key" Style="{StaticResource Subtle}" Margin="0,0,0,4"/>
+    <ComboBox ItemsSource="{Binding ProfileIconKeys}" SelectedItem="{Binding SettingsIconKey}" MinHeight="33"
+              Margin="0,0,0,10" AutomationProperties.Name="Server profile icon key"
+              ToolTip="Built-in icon key for the profile (custom uploads deferred)"/>
     <Border Style="{StaticResource StatusChip}" HorizontalAlignment="Left" Margin="0,0,0,8">
       <StackPanel>
         <TextBlock Text="{Binding SettingsConnectionStatus}" FontSize="13" FontWeight="SemiBold"/>

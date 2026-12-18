@@ -76,6 +76,8 @@ public sealed partial class MainViewModel : ObservableObject
         FilteredActivity = CollectionViewSource.GetDefaultView(Activity);
         FilteredActivity.Filter = item => item is ActivityLog.Event row
             && ActivityStatuses.Matches(row.Category, row.Message, ActivityFilter, ActivitySearch);
+        EnsureServerBrowserView();
+        EnsureModLibraryView();
         _timer.Tick += async (_, _) => await PollAsync();
     }
 
@@ -89,8 +91,9 @@ public sealed partial class MainViewModel : ObservableObject
     public string? EnteredCode { private get; set; }
     public IReadOnlyList<Navigation> NavigationItems { get; } =
     [
-        new("Dashboard", "\uE80F"), new("Server", "\uE968"), new("Mod Manager", "\uE8A9"),
-        new("Downloads", "\uE896"), new("Backups", "\uE8B7"), new("Activity", "\uE823"),
+        new("Dashboard", "\uE80F"), new("Servers", "\uE8F1"), new("Server", "\uE968"),
+        new("Mod Manager", "\uE8A9"), new("Mod Library", "\uE8CE"), new("Downloads", "\uE896"),
+        new("Backups", "\uE8B7"), new("Storage", "\uEDA2"), new("Activity", "\uE823"),
         new("Settings", "\uE713"), new("Help and Support", "\uE897"), new("About", "\uE946")
     ];
     public string[] Filters { get; } =
@@ -274,6 +277,11 @@ public sealed partial class MainViewModel : ObservableObject
         Page = next;
         if (next == "Setup") { WizardStep = 0; SetWizard(); }
         if (next == "Activity") RefreshActivity();
+        if (next == "Servers") RefreshServerBrowser();
+        if (next == "Server") _ = RefreshServerIntelligenceAsync();
+        if (next == "Mod Library") _ = RefreshModLibraryAsync();
+        if (next == "Storage") RefreshStorage();
+        if (next == "Dashboard") RefreshReadinessChecklist();
         if (next == "Backups" && !Busy) _ = LoadBackupsAsync();
     }
 
@@ -415,6 +423,7 @@ public sealed partial class MainViewModel : ObservableObject
         LastCheck = snapshot.CheckedAt.LocalDateTime.ToString("g");
         RefreshFreshness(snapshot.CheckedAt, offline: false);
         NoteConnectionHistory($"Connected · {snapshot.Name} · {LastCheck}");
+        _ = RecordServerObservationAsync(snapshot, online: true, note: "live check");
         if (double.TryParse(snapshot.DayTime, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture,
             out var time) && time is >= 0 and < 86_400_000) InGameTime = TimeSpan.FromMilliseconds(time).ToString(@"hh\:mm");
         else InGameTime = snapshot.DayTime ?? "Unavailable";
@@ -494,12 +503,14 @@ public sealed partial class MainViewModel : ObservableObject
         ReadinessTone = ReadinessLogic.Tone(ReadinessState);
         ServerTone = ReadinessLogic.ServerTone(ServerStatus);
         SyncTone = ReadinessLogic.SyncTone(SyncStatus);
+        RefreshReadinessChecklist();
         DownloadTone = _syncing && Busy ? StatusTone.Busy : StatusTone.Neutral;
         GameInstallTone = GameInstallStatus == "Game ready" ? StatusTone.Success
             : GameInstallStatus.Contains("unavailable", StringComparison.OrdinalIgnoreCase)
                 || GameInstallStatus.Contains("inaccessible", StringComparison.OrdinalIgnoreCase)
                 ? StatusTone.Error : StatusTone.Warning;
         ApplicationUpdateTone = AppStatuses.ApplicationUpdateTone(ApplicationUpdateStatus);
+        if (Page == "Servers") RefreshServerBrowser();
     }
 
     private async Task RunAsync(Func<CancellationToken, Task> action, bool serverWork = false)
@@ -761,7 +772,9 @@ public sealed partial class MainViewModel : ObservableObject
         LastCheck = cached.CheckedAt.LocalDateTime.ToString("g") + " (cached)";
         RefreshFreshness(cached.CheckedAt, offline: true);
         ServerLatency = "Unavailable";
+        _lastLatencyMs = null;
         NoteConnectionHistory($"Offline · cached {LastCheck}");
+        _ = RecordServerObservationAsync(cached, online: false, note: "offline · cached");
         if (_profile is { Error: null, ModsDirectory: not null })
         {
             var plan = await Task.Run(() => CreateSync().CompareSnapshotAsync(cached, token), token);
@@ -774,6 +787,7 @@ public sealed partial class MainViewModel : ObservableObject
 
     private void RecordLatency(TimeSpan elapsed, bool live)
     {
+        _lastLatencyMs = live ? (int)Math.Clamp(Math.Round(elapsed.TotalMilliseconds), 0, int.MaxValue) : null;
         ServerLatency = live ? ServerFreshness.FormatLatency(elapsed) : "Unavailable";
     }
 
