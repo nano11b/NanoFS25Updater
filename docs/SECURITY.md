@@ -12,7 +12,9 @@ The updater runs as the current Windows user. It requires write access only to t
 - User-provided feed codes are protected at rest with Windows DPAPI and scoped per server profile. Logs, diagnostics exports, and profile export JSON intentionally omit feed codes, credentials, raw private URLs, and absolute personal directory paths where possible. Player names and savegame contents are never collected.
 - Generated file paths stay inside the selected directory. Executable version data is read from the detected game file and is not executed.
 - Unreadable settings are preserved beside the settings file and replaced with defaults. Out-of-range stored intervals and download limits are restored to their defaults when settings are loaded.
-- No analytics or advertising are enabled. Optional automatic downloading, startup, and tray behavior are controlled by the user. Automatic synchronization remains opt-in and requires a live check, free disk space, completed setup, and a closed game.
+- No analytics or advertising are enabled. Optional automatic downloading, startup, and tray behavior are controlled by the user. Automatic synchronization remains opt-in and requires a live check, free disk space, completed setup, a closed game, and (when configured) an allowed schedule / maintenance window.
+- The shared mod library cache stores verified archives by SHA-256 under the app-data `library/objects` folder. Objects are re-hashed before reuse and copied with safe copies (hard links are not used). Corrupt objects are discarded. Collection export/import and server profile export never include feed codes.
+- Server history and the in-app notification center are local JSONL files under app data. They do not leave the machine and are not used for analytics.
 
 ## Application updates
 
