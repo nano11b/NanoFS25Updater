@@ -134,6 +134,7 @@
                         <DataTrigger Binding="{Binding Page}" Value="Mod Library"><Setter Property="ContentTemplate" Value="{StaticResource ModLibraryPage}"/></DataTrigger>
                         <DataTrigger Binding="{Binding Page}" Value="Downloads"><Setter Property="ContentTemplate" Value="{StaticResource DownloadsPage}"/></DataTrigger>
                         <DataTrigger Binding="{Binding Page}" Value="Backups"><Setter Property="ContentTemplate" Value="{StaticResource BackupsPage}"/></DataTrigger>
+                        <DataTrigger Binding="{Binding Page}" Value="Storage"><Setter Property="ContentTemplate" Value="{StaticResource StoragePage}"/></DataTrigger>
                         <DataTrigger Binding="{Binding Page}" Value="Activity"><Setter Property="ContentTemplate" Value="{StaticResource ActivityPage}"/></DataTrigger>
                         <DataTrigger Binding="{Binding Page}" Value="Settings"><Setter Property="ContentTemplate" Value="{StaticResource SettingsPage}"/></DataTrigger>
                         <DataTrigger Binding="{Binding Page}" Value="Help and Support"><Setter Property="ContentTemplate" Value="{StaticResource HelpPage}"/></DataTrigger>

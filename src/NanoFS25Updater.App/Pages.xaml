@@ -193,7 +193,7 @@
 </StackPanel></ScrollViewer></DataTemplate>
 <DataTemplate x:Key="ModLibraryPage"><DockPanel Margin="24,20,24,25">
   <StackPanel DockPanel.Dock="Top">
-    <TextBlock Text="Index of known local archives and cached server listings. Shared content-addressed cache and collection profiles come later in 1.4.0." Style="{StaticResource PageDescription}" Margin="0,0,0,10"/>
+    <TextBlock Text="Index of known local archives and cached server listings, plus named collection profiles." Style="{StaticResource PageDescription}" Margin="0,0,0,10"/>
     <TextBlock Text="{Binding ModLibrarySummary}" Style="{StaticResource Subtle}" Margin="0,0,0,10"/>
     <WrapPanel Margin="0,0,0,10">
       <TextBox Width="220" Style="{StaticResource SearchField}" Text="{Binding ModLibrarySearch, UpdateSourceTrigger=PropertyChanged}"
@@ -205,6 +205,29 @@
       <Button Content="Open Mod Manager" Command="{Binding NavigateCommand}" CommandParameter="Mod Manager" Margin="0,0,8,7"
               Style="{StaticResource Secondary}" ToolTip="Compare and synchronize against the active server"/>
     </WrapPanel>
+    <Border Style="{StaticResource Card}" Margin="0,0,0,12" Padding="14,12">
+      <StackPanel>
+        <TextBlock Text="Collections" Style="{StaticResource Section}" Margin="0,0,0,6"/>
+        <TextBlock Text="{Binding ModCollectionCompatibility}" Style="{StaticResource Subtle}" Margin="0,0,0,8"/>
+        <DockPanel Margin="0,0,0,8">
+          <WrapPanel DockPanel.Dock="Right" Margin="8,0,0,0">
+            <Button Content="Capture index" Command="{Binding CaptureLibraryIntoCollectionCommand}" Margin="0,0,8,0"
+                    Style="{StaticResource Secondary}" ToolTip="Replace the selected collection with every ZIP currently in the library index"/>
+            <Button Content="Import" Command="{Binding ImportModCollectionCommand}" Margin="0,0,8,0" Style="{StaticResource Secondary}"/>
+            <Button Content="Export" Command="{Binding ExportModCollectionCommand}" Style="{StaticResource Secondary}"/>
+          </WrapPanel>
+          <ComboBox ItemsSource="{Binding ModCollections}" SelectedValue="{Binding SelectedModCollectionId}"
+                    SelectedValuePath="Id" DisplayMemberPath="Name" MinHeight="33"
+                    AutomationProperties.Name="Mod collection"/>
+        </DockPanel>
+        <WrapPanel>
+          <TextBox Width="200" Style="{StaticResource SettingsInput}" Text="{Binding NewModCollectionName, UpdateSourceTrigger=PropertyChanged}"
+                   Margin="0,0,8,7" AutomationProperties.Name="New collection name" ToolTip="Name for a new collection"/>
+          <Button Content="Add collection" Command="{Binding CreateModCollectionCommand}" Margin="0,0,8,7" Style="{StaticResource Secondary}"/>
+          <Button Content="Remove" Command="{Binding DeleteModCollectionCommand}" Margin="0,0,8,7" Style="{StaticResource Destructive}"/>
+        </WrapPanel>
+      </StackPanel>
+    </Border>
     <Border Style="{StaticResource EmptyState}" Margin="0,0,0,10" Visibility="{Binding ModLibraryEmpty, Converter={StaticResource Visible}}">
       <StackPanel>
         <TextBlock Text="No archives in this view" Style="{StaticResource EmptyStateTitle}"/>
@@ -223,6 +246,15 @@
       <DataGridTextColumn Header="Integrity" Binding="{Binding Integrity}" Width="110"/>
       <DataGridTextColumn Header="Association" Binding="{Binding Association}" Width="*" MinWidth="120"/>
       <DataGridTextColumn Header="Size" Binding="{Binding SizeLabel}" Width="90"/>
+      <DataGridTemplateColumn Header="Collection" Width="90">
+        <DataGridTemplateColumn.CellTemplate>
+          <DataTemplate>
+            <Button Content="Add" MinHeight="26" Padding="8,2"
+                    Command="{Binding DataContext.AddLibrarySelectionToCollectionCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"
+                    CommandParameter="{Binding FileName}" ToolTip="Add this archive to the selected collection"/>
+          </DataTemplate>
+        </DataGridTemplateColumn.CellTemplate>
+      </DataGridTemplateColumn>
     </DataGrid.Columns>
   </DataGrid>
 </DockPanel></DataTemplate>
@@ -343,6 +375,40 @@
       </StackPanel>
     </Border>
 </StackPanel><DataGrid ItemsSource="{Binding FilteredBackups}" SelectedItem="{Binding SelectedBackup}" AutomationProperties.Name="Mod backups"><DataGrid.Columns><DataGridTextColumn Header="Filename" Binding="{Binding FileName}" Width="2*"/><DataGridTextColumn Header="Reason" Binding="{Binding Reason}" Width="*"/><DataGridTextColumn Header="Integrity" Binding="{Binding Integrity}" Width="120"/><DataGridTextColumn Header="Size" Binding="{Binding SizeLabel}" Width="90"/><DataGridTextColumn Header="Created" Binding="{Binding CreatedAtLocal}" Width="160"/></DataGrid.Columns></DataGrid></DockPanel></DataTemplate>
+<DataTemplate x:Key="StoragePage"><DockPanel Margin="24,20,24,25">
+  <StackPanel DockPanel.Dock="Top">
+    <TextBlock Text="Local disk usage for mods, caches, and backups. Cleanup below is a preview only — nothing is deleted automatically." Style="{StaticResource PageDescription}" Margin="0,0,0,10"/>
+    <WrapPanel Margin="0,0,0,10">
+      <Button Content="Refresh" Command="{Binding RefreshStorageViewCommand}" Margin="0,0,8,7" Style="{StaticResource Secondary}" ToolTip="Re-measure folders on disk"/>
+      <Border Style="{StaticResource StatusChip}" Margin="0,0,8,7"><StackPanel>
+        <TextBlock Text="Tracked total" Style="{StaticResource Subtle}" FontSize="11"/>
+        <TextBlock Text="{Binding StorageTotal}" FontSize="13" FontWeight="SemiBold"/>
+      </StackPanel></Border>
+      <Border Style="{StaticResource StatusChip}" Margin="0,0,8,7"><StackPanel>
+        <TextBlock Text="Free space" Style="{StaticResource Subtle}" FontSize="11"/>
+        <TextBlock Text="{Binding StorageFree}" FontSize="13" FontWeight="SemiBold"/>
+      </StackPanel></Border>
+    </WrapPanel>
+    <TextBlock Text="{Binding StorageCleanupPreview}" Style="{StaticResource Subtle}" Margin="0,0,0,10"/>
+    <Border Style="{StaticResource EmptyState}" Margin="0,0,0,10" Visibility="{Binding StorageEmpty, Converter={StaticResource Visible}}">
+      <StackPanel>
+        <TextBlock Text="No measured storage yet" Style="{StaticResource EmptyStateTitle}"/>
+        <TextBlock Text="Select a mods folder and refresh after checking or synchronizing a server." Style="{StaticResource Subtle}" Margin="0,4,0,0"/>
+      </StackPanel>
+    </Border>
+  </StackPanel>
+  <DataGrid ItemsSource="{Binding StorageBuckets}" AutoGenerateColumns="False" IsReadOnly="True"
+            SelectionMode="Single" HeadersVisibility="Column" CanUserAddRows="False"
+            AutomationProperties.Name="Storage usage">
+    <DataGrid.Columns>
+      <DataGridTextColumn Header="Location" Binding="{Binding Name}" Width="*" MinWidth="140"/>
+      <DataGridTextColumn Header="Path" Binding="{Binding FolderPath}" Width="2*" MinWidth="180"/>
+      <DataGridTextColumn Header="Files" Binding="{Binding FileCount}" Width="70"/>
+      <DataGridTextColumn Header="Size" Binding="{Binding SizeLabel}" Width="90"/>
+      <DataGridTextColumn Header="Notes" Binding="{Binding Note}" Width="*" MinWidth="140"/>
+    </DataGrid.Columns>
+  </DataGrid>
+</DockPanel></DataTemplate>
 <DataTemplate x:Key="ActivityPage"><DockPanel Margin="24,20,24,25"><StackPanel DockPanel.Dock="Top">
     <TextBlock Text="Recent updater events with local timestamps." Style="{StaticResource PageDescription}" Margin="0,0,0,10"/>
     <WrapPanel>

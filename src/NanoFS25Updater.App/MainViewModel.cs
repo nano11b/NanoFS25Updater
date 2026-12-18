@@ -93,8 +93,8 @@ public sealed partial class MainViewModel : ObservableObject
     [
         new("Dashboard", "\uE80F"), new("Servers", "\uE8F1"), new("Server", "\uE968"),
         new("Mod Manager", "\uE8A9"), new("Mod Library", "\uE8CE"), new("Downloads", "\uE896"),
-        new("Backups", "\uE8B7"), new("Activity", "\uE823"), new("Settings", "\uE713"),
-        new("Help and Support", "\uE897"), new("About", "\uE946")
+        new("Backups", "\uE8B7"), new("Storage", "\uEDA2"), new("Activity", "\uE823"),
+        new("Settings", "\uE713"), new("Help and Support", "\uE897"), new("About", "\uE946")
     ];
     public string[] Filters { get; } =
     [
@@ -279,6 +279,7 @@ public sealed partial class MainViewModel : ObservableObject
         if (next == "Activity") RefreshActivity();
         if (next == "Servers") RefreshServerBrowser();
         if (next == "Mod Library") _ = RefreshModLibraryAsync();
+        if (next == "Storage") RefreshStorage();
         if (next == "Backups" && !Busy) _ = LoadBackupsAsync();
     }
 

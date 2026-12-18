@@ -165,7 +165,7 @@ Legend: **Have** = usable today · **Partial** = foundation only · **Missing** 
 
 - [x] Phase 1 audit + this roadmap
 - [x] Phase 2 server management — model + CRUD + reorder + Group/IconKey + Servers browser (cached status) + switch preview banner (**gameSettings.xml auto-edit** and **per-profile download/notif overrides** deferred)
-- [~] Phase 3 mod library / cache / storage — Mod Library page + shared SHA-256 CAS (collections + Storage page next)
+- [x] Phase 3 mod library / cache / storage — Mod Library, shared CAS, collections/compat, Storage page (cleanup preview only; hard links deferred)
 - [ ] Phase 4 monitoring / changes / readiness
 - [ ] Phase 5 automation / notifications / UI
 - [ ] Phase 6 QA + Windows visual
@@ -188,4 +188,4 @@ Legend: **Have** = usable today · **Partial** = foundation only · **Missing** 
 
 ## Next action
 
-Continue **Phase 3**: mod collection profiles, compatibility panel, then Storage page — building and testing after each slice.
+Begin **Phase 4**: lightweight server history store, metrics, changes UI, readiness checklist — building and testing after each slice.

@@ -84,6 +84,7 @@ public sealed partial class MainViewModel
             : $"{entries.Count} known archive(s) · {localCount} local · {remoteCount} on server list · {cacheLabel}.";
         OnPropertyChanged(nameof(FilteredModLibrary));
         OnPropertyChanged(nameof(ModLibraryEmpty));
+        await RefreshModCollectionsAsync();
     }
 
     partial void OnModLibrarySearchChanged(string value)
