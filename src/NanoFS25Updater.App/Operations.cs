@@ -222,6 +222,11 @@ public sealed partial class MainViewModel
         }
         var sync = CreateSync();
         _backupsFolder = sync.Paths.Backups;
+        if (_settings.BackupRetentionDays > 0)
+        {
+            var pruned = await sync.PruneBackupsAsync(_settings.BackupRetentionDays, token);
+            if (pruned > 0) _log.Write("archive", $"Pruned {pruned} backup(s) under the retention policy.");
+        }
         foreach (var item in await sync.BackupsAsync(token))
         {
             long? size = null;
@@ -231,9 +236,22 @@ public sealed partial class MainViewModel
                 if (File.Exists(zip)) size = new FileInfo(zip).Length;
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
-            Backups.Add(item with { Size = size });
+            var integrity = await sync.VerifyBackupAsync(item, token);
+            Backups.Add(item with { Size = size, Integrity = integrity });
         }
         RefreshBackupViews();
+    });
+
+    [RelayCommand] private Task VerifySelectedBackupAsync() => RunAsync(async token =>
+    {
+        if (SelectedBackup is not { } backup) { Message = "Select a backup to verify."; return; }
+        var sync = CreateSync();
+        var integrity = await sync.VerifyBackupAsync(backup, token);
+        var index = Backups.IndexOf(backup);
+        if (index >= 0) Backups[index] = backup with { Integrity = integrity };
+        SelectedBackup = Backups.ElementAtOrDefault(index) ?? backup with { Integrity = integrity };
+        RefreshBackupViews();
+        Message = $"{backup.FileName}: {integrity}.";
     });
 
     [RelayCommand] private async Task RestoreAsync()

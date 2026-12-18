@@ -28,6 +28,8 @@ public sealed record AppSettings
     public bool AutoSync { get; init; }
     public bool Notifications { get; init; } = true;
     public bool HolidayLights { get; init; }
+    /// <summary>Optional backup retention in days. 0 keeps recoverable backups indefinitely (default).</summary>
+    public int BackupRetentionDays { get; init; }
     public DownloadOptions Download { get; init; } = new();
     public ReleaseSettings Release { get; init; } = new(ReleaseTrust.DefaultManifest);
 }
@@ -85,6 +87,7 @@ public sealed class AppState
             Profiles = profiles,
             Server = active,
             Theme = settings.Theme is "System" or "Light" or "Dark" ? settings.Theme : "Dark",
+            BackupRetentionDays = Clamp(settings.BackupRetentionDays, 0, 3650, 0),
             Download = download with
             {
                 Concurrency = Clamp(download.Concurrency, 1, 6, 2),

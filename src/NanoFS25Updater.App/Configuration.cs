@@ -44,6 +44,7 @@ public sealed partial class MainViewModel
     [ObservableProperty] private bool cachePack = true;
     [ObservableProperty] private bool preferIndividual = true;
     [ObservableProperty] private bool appUpdateAuto = true;
+    [ObservableProperty] private string backupRetentionDays = "0";
     [ObservableProperty] private int wizardStep;
     [ObservableProperty] private string wizardTitle = "";
     [ObservableProperty] private string wizardBody = "";
@@ -85,6 +86,7 @@ public sealed partial class MainViewModel
         MapInterval = _settings.Server.MapSeconds.ToString();
         Concurrency = _settings.Download.Concurrency.ToString();
         Bandwidth = _settings.Download.LimitKiBPerSecond.ToString();
+        BackupRetentionDays = _settings.BackupRetentionDays.ToString();
         ReleaseSource = _settings.Release.Manifest?.AbsoluteUri ?? "";
         ReleaseChannel = _settings.Release.Channel;
         AppUpdateAuto = _settings.Release.AutoCheck;
@@ -354,6 +356,7 @@ public sealed partial class MainViewModel
             GameDirectory = Empty(GameDirectory), GameProfile = Empty(ProfilePath), Server = server, Theme = Theme, Tray = Tray,
             MinimizeToTray = MinimizeToTray, AutoCheck = AutoCheck, AutoSync = AutoSync, Notifications = Notifications,
             HolidayLights = HolidayLights,
+            BackupRetentionDays = Number(BackupRetentionDays, 0, 3650, "Backup retention days"),
             Download = new(Number(Concurrency, 1, 6, "Parallel downloads"), Number(Bandwidth, 0, 1024 * 1024, "Bandwidth limit"), CachePack),
             Release = new(release, ReleaseChannel, AppUpdateAuto)
         };
@@ -503,6 +506,7 @@ public sealed partial class MainViewModel
         RefreshHolidayLights();
     }
     partial void OnCachePackChanged(bool value) => NoteSettingsEdited();
+    partial void OnBackupRetentionDaysChanged(string value) => NoteSettingsEdited();
 
     public bool ShowHolidayLights => HolidaySeason.LightsActive(HolidayLights, DateTimeOffset.Now);
 
@@ -541,7 +545,7 @@ public sealed partial class MainViewModel
         GameDirectory, ProfilePath, ServerAddress, SettingsDisplayName, Theme, ReleaseSource, ReleaseChannel,
         StatsInterval, ManifestInterval, MapInterval, Concurrency, Bandwidth,
         Tray, MinimizeToTray, Startup, AutoCheck, AutoSync, Notifications, HolidayLights, CachePack, PreferIndividual, AppUpdateAuto,
-        SelectedServerProfileId, EnteredCode is { Length: > 0 } ? "code" : "");
+        BackupRetentionDays, SelectedServerProfileId, EnteredCode is { Length: > 0 } ? "code" : "");
 
     private void RefreshSettingsView()
     {

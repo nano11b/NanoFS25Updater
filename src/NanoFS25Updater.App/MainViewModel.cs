@@ -117,6 +117,7 @@ public sealed partial class MainViewModel : ObservableObject
     public ICollectionView FilteredActivity { get; }
     public ObservableCollection<LocationRow> Locations { get; } = [];
     public ObservableCollection<ModComparison> Attention { get; } = [];
+    public ObservableCollection<string> ConnectionHistory { get; } = [];
 
     [ObservableProperty] private string page = "Dashboard";
     [ObservableProperty] private bool sidebarExpanded = true;
@@ -145,6 +146,9 @@ public sealed partial class MainViewModel : ObservableObject
     private bool _offline;
     [ObservableProperty] private string inGameTime = "—";
     [ObservableProperty] private string lastCheck = "Never";
+    [ObservableProperty] private string serverLatency = "Not measured";
+    [ObservableProperty] private string feedFreshness = "Unchecked";
+    [ObservableProperty] private bool serverDataStale;
     [ObservableProperty] private string lastSync = "Never";
     [ObservableProperty] private string required = "—";
     [ObservableProperty] private string verified = "—";
@@ -316,10 +320,12 @@ public sealed partial class MainViewModel : ObservableObject
         Message = "Checking the dedicated server…";
         var server = _updater.Server(_settings);
         ServerSnapshot snapshot;
+        var clock = Stopwatch.StartNew();
         try
         {
             snapshot = await server.GetSnapshotAsync(token);
             _offline = false;
+            RecordLatency(clock.Elapsed, live: true);
         }
         catch (IOException)
         {
@@ -354,7 +360,10 @@ public sealed partial class MainViewModel : ObservableObject
         {
             Connection = "Checking";
             var server = _updater.Server(_settings);
-            SetSnapshot(await server.GetSnapshotAsync(token), false);
+            var clock = Stopwatch.StartNew();
+            var snapshot = await server.GetSnapshotAsync(token);
+            RecordLatency(clock.Elapsed, live: true);
+            SetSnapshot(snapshot, false);
             var catalogTask = server.GetDownloadsAsync(token);
             var careerTask = server.GetSavegameSummaryAsync(token);
             var vehiclesTask = server.GetSavegameSummaryAsync(token, SavegameSection.Vehicles);
@@ -383,6 +392,8 @@ public sealed partial class MainViewModel : ObservableObject
         GameVersion = snapshot.Version ?? "Unavailable";
         UpdateGameVersionNote();
         LastCheck = snapshot.CheckedAt.LocalDateTime.ToString("g");
+        RefreshFreshness(snapshot.CheckedAt, offline: false);
+        NoteConnectionHistory($"Connected · {snapshot.Name} · {LastCheck}");
         if (double.TryParse(snapshot.DayTime, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture,
             out var time) && time is >= 0 and < 86_400_000) InGameTime = TimeSpan.FromMilliseconds(time).ToString(@"hh\:mm");
         else InGameTime = snapshot.DayTime ?? "Unavailable";
@@ -727,6 +738,9 @@ public sealed partial class MainViewModel : ObservableObject
         SetSnapshot(cached, false);
         Connection = "Offline · last successful check";
         LastCheck = cached.CheckedAt.LocalDateTime.ToString("g") + " (cached)";
+        RefreshFreshness(cached.CheckedAt, offline: true);
+        ServerLatency = "Unavailable";
+        NoteConnectionHistory($"Offline · cached {LastCheck}");
         if (_profile is { Error: null, ModsDirectory: not null })
         {
             var plan = await Task.Run(() => CreateSync().CompareSnapshotAsync(cached, token), token);
@@ -735,6 +749,23 @@ public sealed partial class MainViewModel : ObservableObject
         Message = "The server could not be reached. Showing the last successful check. Synchronization stays disabled until the server responds.";
         _log.Write("offline", "Server check failed. Cached manifest was shown.");
         return true;
+    }
+
+    private void RecordLatency(TimeSpan elapsed, bool live)
+    {
+        ServerLatency = live ? ServerFreshness.FormatLatency(elapsed) : "Unavailable";
+    }
+
+    private void RefreshFreshness(DateTimeOffset checkedAt, bool offline)
+    {
+        FeedFreshness = ServerFreshness.Label(checkedAt, offline: offline);
+        ServerDataStale = offline || ServerFreshness.IsStale(checkedAt);
+    }
+
+    private void NoteConnectionHistory(string entry)
+    {
+        ConnectionHistory.Insert(0, entry);
+        while (ConnectionHistory.Count > 12) ConnectionHistory.RemoveAt(ConnectionHistory.Count - 1);
     }
 
     private void UpdateGameVersionNote()

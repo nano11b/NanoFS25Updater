@@ -69,6 +69,8 @@
         <Grid Margin="0,4,0,4"><Grid.ColumnDefinitions><ColumnDefinition Width="120"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions><TextBlock Text="Installed game" Style="{StaticResource Subtle}" /> <TextBlock Text="{Binding LocalGameVersion}"  Grid.Column="1" FontSize="13" FontWeight="SemiBold"/></Grid>
         <Grid Margin="0,4,0,4"><Grid.ColumnDefinitions><ColumnDefinition Width="120"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions><TextBlock Text="Game installation" Style="{StaticResource Subtle}" /> <TextBlock Text="{Binding LocalGame}"  Grid.Column="1" FontSize="13" FontWeight="SemiBold"/></Grid>
         <Grid Margin="0,4,0,4"><Grid.ColumnDefinitions><ColumnDefinition Width="120"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions><TextBlock Text="Last server check" Style="{StaticResource Subtle}" /> <TextBlock Text="{Binding LastCheck}"  Grid.Column="1" FontSize="13" FontWeight="SemiBold"/></Grid>
+        <Grid Margin="0,4,0,4"><Grid.ColumnDefinitions><ColumnDefinition Width="120"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions><TextBlock Text="Feed freshness" Style="{StaticResource Subtle}" /> <TextBlock Text="{Binding FeedFreshness}"  Grid.Column="1" FontSize="13" FontWeight="SemiBold"/></Grid>
+        <Grid Margin="0,4,0,4"><Grid.ColumnDefinitions><ColumnDefinition Width="120"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions><TextBlock Text="Latency" Style="{StaticResource Subtle}" /> <TextBlock Text="{Binding ServerLatency}"  Grid.Column="1" FontSize="13" FontWeight="SemiBold"/></Grid>
         <Grid Margin="0,4,0,4"><Grid.ColumnDefinitions><ColumnDefinition Width="120"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions><TextBlock Text="Last sync" Style="{StaticResource Subtle}" /> <TextBlock Text="{Binding LastSync}"  Grid.Column="1" FontSize="13" FontWeight="SemiBold"/></Grid>
       </StackPanel></Border>
     </Grid>
@@ -101,12 +103,25 @@
     <Border Style="{StaticResource StatusBadge}" HorizontalAlignment="Left" Margin="0,0,0,10" Padding="10,4">
       <TextBlock Text="{Binding Connection}" Style="{StaticResource StatusBadgeText}"/>
     </Border>
+    <Border Style="{StaticResource WarningBanner}" Margin="0,0,0,10" Visibility="{Binding ServerDataStale, Converter={StaticResource Visible}}">
+      <TextBlock Text="Server details may be stale or cached. Refresh before synchronizing or joining." TextWrapping="Wrap"/>
+    </Border>
     <Grid Margin="0,4,0,4"><Grid.ColumnDefinitions><ColumnDefinition Width="120"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions><TextBlock Text="Last checked" Style="{StaticResource Subtle}" /> <TextBlock Text="{Binding LastCheck}"  Grid.Column="1" FontSize="13" FontWeight="SemiBold"/></Grid>
+    <Grid Margin="0,4,0,4"><Grid.ColumnDefinitions><ColumnDefinition Width="120"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions><TextBlock Text="Freshness" Style="{StaticResource Subtle}" /> <TextBlock Text="{Binding FeedFreshness}"  Grid.Column="1" FontSize="13" FontWeight="SemiBold"/></Grid>
+    <Grid Margin="0,4,0,4"><Grid.ColumnDefinitions><ColumnDefinition Width="120"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions><TextBlock Text="Latency" Style="{StaticResource Subtle}" /> <TextBlock Text="{Binding ServerLatency}"  Grid.Column="1" FontSize="13" FontWeight="SemiBold"/></Grid>
     <TextBlock Text="{Binding ServerCapability}" Style="{StaticResource Subtle}" Margin="0,10,0,10"/>
     <WrapPanel>
       <Button Content="Check server status" Command="{Binding CheckServerCommand}" Margin="0,0,8,7" Style="{StaticResource Primary}"/>
       <Button Content="Server settings" Command="{Binding NavigateCommand}" Margin="0,0,8,7" Style="{StaticResource Secondary}" CommandParameter="Settings"/>
     </WrapPanel>
+    <TextBlock Text="Recent checks" Style="{StaticResource Subtle}" FontWeight="SemiBold" Margin="0,12,0,6"/>
+    <ItemsControl ItemsSource="{Binding ConnectionHistory}">
+      <ItemsControl.ItemTemplate>
+        <DataTemplate>
+          <TextBlock Text="{Binding}" Style="{StaticResource Subtle}" Margin="0,2,0,2"/>
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
   </StackPanel></Border>
   <Border Style="{StaticResource Card}" Margin="0,0,0,12"><StackPanel>
     <TextBlock Text="Versions" Style="{StaticResource Section}" Margin="0,0,0,10"/>
@@ -229,18 +244,19 @@
     <WrapPanel>
       <TextBox Width="220" Style="{StaticResource SearchField}" Text="{Binding BackupSearch, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Search backups" Margin="0,0,8,7"/>
       <Button Content="Restore selected" Command="{Binding RestoreCommand}" Margin="0,0,8,7" Style="{StaticResource Primary}"/>
+      <Button Content="Verify selected" Command="{Binding VerifySelectedBackupCommand}" Margin="0,0,8,7" Style="{StaticResource Secondary}"/>
       <Button Content="Refresh" Command="{Binding LoadBackupsCommand}" Margin="0,0,8,7" Style="{StaticResource Secondary}"/>
       <Button Content="Open backups folder" Command="{Binding OpenLocationCommand}" CommandParameter="backups" Margin="0,0,8,7"/>
     </WrapPanel>
     <TextBlock Text="{Binding BackupSummary}" Style="{StaticResource Subtle}" Margin="0,2,0,8"/>
-    <TextBlock Text="Restoring a ZIP creates a backup of the file it replaces." Style="{StaticResource Subtle}" Margin="0,0,0,10"/>
+    <TextBlock Text="Restoring a ZIP creates a backup of the file it replaces. Retention pruning is opt-in in Settings." Style="{StaticResource Subtle}" Margin="0,0,0,10"/>
     <Border Style="{StaticResource EmptyState}" Margin="0,0,0,10" Visibility="{Binding BackupsEmpty, Converter={StaticResource Visible}}">
       <StackPanel>
         <TextBlock Text="No backups match this search" Style="{StaticResource EmptyStateTitle}"/>
         <TextBlock Text="Archive or replace a mod to create a recoverable backup." Style="{StaticResource Subtle}" Margin="0,4,0,0"/>
       </StackPanel>
     </Border>
-</StackPanel><DataGrid ItemsSource="{Binding FilteredBackups}" SelectedItem="{Binding SelectedBackup}" AutomationProperties.Name="Mod backups"><DataGrid.Columns><DataGridTextColumn Header="Filename" Binding="{Binding FileName}" Width="3*"/><DataGridTextColumn Header="Reason" Binding="{Binding Reason}" Width="*"/><DataGridTextColumn Header="Size" Binding="{Binding SizeLabel}" Width="90"/><DataGridTextColumn Header="Created" Binding="{Binding CreatedAtLocal}" Width="160"/></DataGrid.Columns></DataGrid></DockPanel></DataTemplate>
+</StackPanel><DataGrid ItemsSource="{Binding FilteredBackups}" SelectedItem="{Binding SelectedBackup}" AutomationProperties.Name="Mod backups"><DataGrid.Columns><DataGridTextColumn Header="Filename" Binding="{Binding FileName}" Width="2*"/><DataGridTextColumn Header="Reason" Binding="{Binding Reason}" Width="*"/><DataGridTextColumn Header="Integrity" Binding="{Binding Integrity}" Width="120"/><DataGridTextColumn Header="Size" Binding="{Binding SizeLabel}" Width="90"/><DataGridTextColumn Header="Created" Binding="{Binding CreatedAtLocal}" Width="160"/></DataGrid.Columns></DataGrid></DockPanel></DataTemplate>
 <DataTemplate x:Key="ActivityPage"><DockPanel Margin="24,20,24,25"><StackPanel DockPanel.Dock="Top">
     <TextBlock Text="Recent updater events with local timestamps." Style="{StaticResource PageDescription}" Margin="0,0,0,10"/>
     <WrapPanel>
@@ -421,13 +437,18 @@
 
   <Border Style="{StaticResource Card}" Margin="0,0,0,12" Padding="16,14" Visibility="{Binding ShowSettingsMods, Converter={StaticResource Visible}}"><StackPanel>
     <TextBlock Text="Backups and Storage" Style="{StaticResource Section}" Margin="0,0,0,8"/>
-    <TextBlock Text="Recoverable backups are kept by default. Open the Backups page to restore individual archives." Style="{StaticResource Subtle}" Margin="0,0,0,8"/>
+    <TextBlock Text="Recoverable backups are kept by default. Set a retention window only if you want older backups pruned automatically." Style="{StaticResource Subtle}" Margin="0,0,0,8"/>
     <WrapPanel>
       <Border Style="{StaticResource StatusChip}"><StackPanel><TextBlock Text="Free space" Style="{StaticResource Subtle}" FontSize="11"/><TextBlock Text="{Binding StorageFreeSpace}" FontSize="13" FontWeight="SemiBold"/></StackPanel></Border>
       <Border Style="{StaticResource StatusChip}"><StackPanel><TextBlock Text="Selected profile" Style="{StaticResource Subtle}" FontSize="11"/><TextBlock Text="{Binding StorageProfile}" FontSize="13" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip="{Binding StorageProfile}"/></StackPanel></Border>
       <Border Style="{StaticResource StatusChip}"><StackPanel><TextBlock Text="Accessibility" Style="{StaticResource Subtle}" FontSize="11"/><TextBlock Text="{Binding StorageAccess}" FontSize="13" FontWeight="SemiBold"/></StackPanel></Border>
       <Border Style="{StaticResource StatusChip}"><StackPanel><TextBlock Text="Write permission" Style="{StaticResource Subtle}" FontSize="11"/><TextBlock Text="{Binding StorageWrite}" FontSize="13" FontWeight="SemiBold"/></StackPanel></Border>
     </WrapPanel>
+    <StackPanel Margin="0,10,0,8">
+      <TextBlock Text="Retention days (0 = keep forever)" Style="{StaticResource Subtle}" Margin="0,0,0,4"/>
+      <TextBox Style="{StaticResource SettingsInput}" Text="{Binding BackupRetentionDays, UpdateSourceTrigger=PropertyChanged}" Width="110" MaxLength="4" HorizontalAlignment="Left"
+               AutomationProperties.Name="Backup retention days" ToolTip="Optional. When greater than zero, older backups are pruned on refresh while keeping the newest copy of each file."/>
+    </StackPanel>
     <WrapPanel Margin="0,8,0,0">
       <Button Content="Open Backups" Command="{Binding NavigateCommand}" CommandParameter="Backups" Margin="0,0,8,7" Style="{StaticResource Secondary}"/>
       <Button Content="Open mods folder" Command="{Binding OpenLocationCommand}" CommandParameter="mods" Margin="0,0,8,7" IsEnabled="{Binding CanOpenMods}"/>

@@ -4,7 +4,8 @@ using System.Text;
 
 namespace NanoFS25Updater.Core;
 
-public sealed record BackupRecord(string Id, string FileName, string Hash, DateTimeOffset CreatedAt, string Reason, long? Size = null)
+public sealed record BackupRecord(string Id, string FileName, string Hash, DateTimeOffset CreatedAt, string Reason, long? Size = null,
+    string Integrity = "Unchecked")
 {
     public string SizeLabel => ByteFormatter.Format(Size);
     public string CreatedAtLocal => CreatedAt.ToLocalTime().ToString("g");
@@ -332,6 +333,54 @@ public sealed class Synchronizer(IServerProvider server, TransferClient transfer
             throw new UpdaterException("The selected backup is invalid.");
         await InstallAsync(record.FileName, Path.Combine(paths.Backups, record.Id + ".zip"), record.Hash, null, token);
         log?.Invoke("restore", $"Restored {record.FileName}.");
+    }
+
+    /// <summary>
+    /// Optionally remove backups older than the retention window. Retention days of 0 or less keeps everything.
+    /// Never deletes the newest backup for a given file name.
+    /// </summary>
+    public async Task<int> PruneBackupsAsync(int retentionDays, CancellationToken token)
+    {
+        if (retentionDays <= 0) return 0;
+        using var guard = Lock();
+        var records = await BackupsAsync(token);
+        var cutoff = DateTimeOffset.UtcNow.AddDays(-retentionDays);
+        var newestByFile = records
+            .GroupBy(r => r.FileName, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(g => g.Key, g => g.OrderByDescending(r => r.CreatedAt).First().Id, StringComparer.OrdinalIgnoreCase);
+        int removed = 0;
+        foreach (var record in records)
+        {
+            token.ThrowIfCancellationRequested();
+            if (record.CreatedAt >= cutoff) continue;
+            if (newestByFile.TryGetValue(record.FileName, out var keep) && keep == record.Id) continue;
+            var zip = Path.Combine(paths.Backups, record.Id + ".zip");
+            var meta = Path.Combine(paths.Backups, record.Id + ".json");
+            FileSafety.RejectLinks(zip);
+            FileSafety.RejectLinks(meta);
+            File.Delete(zip);
+            File.Delete(meta);
+            removed++;
+            log?.Invoke("archive", $"Pruned backup {record.FileName} ({record.Id}).");
+        }
+        return removed;
+    }
+
+    public async Task<string> VerifyBackupAsync(BackupRecord record, CancellationToken token)
+    {
+        if (!Guid.TryParseExact(record.Id, "N", out _) || !FileSafety.IsModFile(record.FileName))
+            return "Invalid";
+        var zip = Path.Combine(paths.Backups, record.Id + ".zip");
+        FileSafety.RejectLinks(zip);
+        if (!File.Exists(zip)) return "Missing";
+        try
+        {
+            return await ModInventory.Sha256Async(zip, token) == record.Hash ? "Verified" : "Checksum mismatch";
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or UpdaterException)
+        {
+            return "Unreadable";
+        }
     }
 
     private async Task<bool> InstallAsync(string name, string source, string sha, string? expectedInstalled, CancellationToken token,

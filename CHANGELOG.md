@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Continued the 1.3.0 overhaul: shared bandwidth gate, range-capability drain messaging, batched activity logs, Settings IA (11 categories), server profile import (no secrets), Downloads queues (active/pending/failed/completed), notification dedupe, plus earlier schema/profile migration, readiness tones, pack-fallback confirmation, Join Server clipboard helper, resume keys, EWMA speeds, and Needs attention filter. See `docs/OVERHAUL_1.3.0.md`.
+- Continued the 1.3.0 overhaul: server latency/freshness/stale markers with connection history, opt-in backup retention + integrity verification, shared bandwidth gate, Settings IA, profile import/export, Downloads queues, notification dedupe, readiness tones, pack-fallback confirmation, Join Server clipboard helper, and Needs attention filter. See `docs/OVERHAUL_1.3.0.md`.
 
 ## 1.2.3
 
