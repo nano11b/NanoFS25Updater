@@ -18,10 +18,16 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         DataContext = _vm = viewModel;
+        _vm.NoteStartup("DataContext assigned.");
         Width = Math.Min(Width, SystemParameters.WorkArea.Width);
         Height = Math.Min(Height, SystemParameters.WorkArea.Height);
         if (Width < 850) _vm.SidebarExpanded = false;
-        Loaded += async (_, _) => await _vm.InitializeAsync();
+        Loaded += async (_, _) =>
+        {
+            _vm.NoteStartup("Main window loaded.");
+            await _vm.InitializeAsync();
+        };
+        ContentRendered += (_, _) => VerifyShellRendered();
         _vm.TrayChanged += ApplyTray;
         _vm.Notify += (title, message) => _tray?.ShowBalloonTip(5000, title, message, Forms.ToolTipIcon.Info);
         _vm.ExitRequested += () => { _exit = true; Close(); };
@@ -33,6 +39,20 @@ public partial class MainWindow : Window
                 _vm.NoteFeedCodeEdited();
             }
         }));
+    }
+
+    private void VerifyShellRendered()
+    {
+        // Native chrome can appear while the WPF client area fails to compose.
+        // Log a clear milestone so Activity/logs diagnose black-screen regressions.
+        bool hasContent = Content is FrameworkElement root
+            && root.IsVisible
+            && root.ActualWidth > 0
+            && root.ActualHeight > 0;
+        _vm.NoteStartup(hasContent
+            ? "Main window content rendered."
+            : "Main window content missing or zero-sized after ContentRendered.");
+        if (!hasContent) _vm.ReportShellRenderFailure();
     }
 
     private void ApplyTray()

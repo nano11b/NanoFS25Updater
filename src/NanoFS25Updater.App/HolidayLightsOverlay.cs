@@ -11,6 +11,8 @@ namespace NanoFS25Updater.App;
 /// <summary>
 /// Draws a strand of Christmas lights around the outer edge of the shell.
 /// Rebuilds are debounced so continuous resize does not thrash the visual tree.
+/// Intentionally avoids <see cref="BitmapCache"/>: caching bulbs in a full-window overlay
+/// has caused WPF hardware-composition black client areas (title bar still visible).
 /// </summary>
 public sealed class HolidayLightsOverlay : Canvas
 {
@@ -29,6 +31,8 @@ public sealed class HolidayLightsOverlay : Canvas
 
     public HolidayLightsOverlay()
     {
+        // Transparent overlay: never paint an opaque surface over the shell.
+        Background = Brushes.Transparent;
         IsHitTestVisible = false;
         ClipToBounds = true;
         SnapsToDevicePixels = true;
@@ -42,13 +46,15 @@ public sealed class HolidayLightsOverlay : Canvas
             if (_wired) return;
             _wired = true;
             SizeChanged += OnSizeChanged;
+            IsVisibleChanged += OnIsVisibleChanged;
             Rebuild();
         };
         Unloaded += (_, _) =>
         {
             SizeChanged -= OnSizeChanged;
+            IsVisibleChanged -= OnIsVisibleChanged;
             _debounce.Stop();
-            Children.Clear();
+            ClearLights();
             _wired = false;
             _lastSize = default;
         };
@@ -60,15 +66,42 @@ public sealed class HolidayLightsOverlay : Canvas
         _debounce.Start();
     }
 
+    private void OnIsVisibleChanged(object sender, DependencyPropertyChangedEventArgs e)
+    {
+        if (e.NewValue is false)
+        {
+            _debounce.Stop();
+            ClearLights();
+            _lastSize = default;
+            return;
+        }
+        Rebuild();
+    }
+
+    private void ClearLights()
+    {
+        foreach (UIElement child in Children)
+        {
+            child.BeginAnimation(OpacityProperty, null);
+            if (child.RenderTransform is ScaleTransform scale)
+            {
+                scale.BeginAnimation(ScaleTransform.ScaleXProperty, null);
+                scale.BeginAnimation(ScaleTransform.ScaleYProperty, null);
+            }
+        }
+        Children.Clear();
+    }
+
     private void Rebuild()
     {
+        if (!IsVisible) return;
         var size = new Size(ActualWidth, ActualHeight);
         if (size.Width < 40 || size.Height < 40) return;
         // Ignore sub-pixel jitter and tiny continuous resizes.
         if (Math.Abs(size.Width - _lastSize.Width) < 4 && Math.Abs(size.Height - _lastSize.Height) < 4
             && Children.Count > 0) return;
         _lastSize = size;
-        Children.Clear();
+        ClearLights();
 
         const double inset = 7;
         const double spacing = 32;
@@ -87,8 +120,7 @@ public sealed class HolidayLightsOverlay : Canvas
                 StrokeThickness = 0.6,
                 Opacity = 0.55,
                 RenderTransformOrigin = new Point(0.5, 0.5),
-                RenderTransform = new ScaleTransform(1, 1),
-                CacheMode = new BitmapCache(1.0)
+                RenderTransform = new ScaleTransform(1, 1)
             };
             SetLeft(bulb, x - 3.5);
             SetTop(bulb, y - 3.5);

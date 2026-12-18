@@ -1,5 +1,6 @@
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:local="clr-namespace:NanoFS25Updater.App">
     <!-- Light defaults; ApplyTheme replaces these for Dark and System. -->
     <SolidColorBrush x:Key="Canvas" Color="#F4F5EF"/>
     <SolidColorBrush x:Key="Sidebar" Color="#142A20"/>
@@ -23,6 +24,8 @@
     <SolidColorBrush x:Key="NavHover" Color="#2F4838"/>
     <SolidColorBrush x:Key="NavSelected" Color="#355343"/>
     <BooleanToVisibilityConverter x:Key="Visible"/>
+    <!-- Registered here (before Pages.xaml merges) so DataTemplates can resolve ToneBrush safely. -->
+    <local:StatusToneBrushConverter x:Key="ToneBrush"/>
 
     <Style TargetType="TextBlock">
         <Setter Property="Foreground" Value="{DynamicResource Ink}"/>

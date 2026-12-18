@@ -164,7 +164,7 @@ Exit criteria: visual language applied across all pages without functional regre
 ### Phase 7 — Security and performance pass
 
 1. [x] Path/ZIP/XML/TLS review confirmed (DTD off, no cert bypass, Range drain, DPAPI scoping) — see `docs/SECURITY.md`
-2. [x] Parallel inventory inspect (1–4 workers); holiday lights resize debounce + BitmapCache
+2. [x] Parallel inventory inspect (1–4 workers); holiday lights resize debounce (BitmapCache removed in 1.3.1 — caused black client area)
 3. [x] Update Worker contract unchanged (no production deploy)
 4. [x] HTTP feed trust limits documented in SECURITY + in-product transport label
 5. [~] Measurable notes (automated suite timings below; Windows cold-start still manual)

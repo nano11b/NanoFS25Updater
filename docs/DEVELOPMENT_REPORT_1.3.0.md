@@ -37,7 +37,7 @@ Version 1.3.0 is a substantial overhaul of Nano’s Easy Updater for FS25 Server
 - Settings IA: General, Appearance, FS25, Server Profiles, Downloads, Synchronization, Backups and Storage, Notifications, Application Updates, Advanced, Diagnostics
 - Opt-in backup retention + integrity verification
 - Notification dedupe (10-minute window)
-- Holiday lights: resize debounce + BitmapCache
+- Holiday lights: resize debounce (BitmapCache removed in 1.3.1; caused black client area — see STARTUP_REGRESSION_REPORT.md)
 - DPI-safer window minimums; themed scroll/tooltip polish
 
 ### Security documentation
