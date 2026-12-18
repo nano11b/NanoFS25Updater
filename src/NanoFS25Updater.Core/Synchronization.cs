@@ -80,7 +80,10 @@ public sealed class Synchronizer(IServerProvider server, TransferClient transfer
         int done = 0;
         int concurrency = Math.Clamp(options.Concurrency, 1, 6);
         if (options.LimitKiBPerSecond > 0) concurrency = Math.Min(concurrency, options.LimitKiBPerSecond);
-        var individualOptions = options with { LimitKiBPerSecond = options.LimitKiBPerSecond == 0 ? 0 : Math.Max(1, options.LimitKiBPerSecond / concurrency) };
+        // Shared token bucket keeps the global KiB/s cap accurate across concurrent workers.
+        var bandwidth = options.LimitKiBPerSecond > 0 ? new BandwidthGate(options.LimitKiBPerSecond) : null;
+        var ranges = new RangeCapability();
+        var downloadOptions = options with { LimitKiBPerSecond = 0 };
         foreach (var row in pending) progress?.Report(new(row.FileName, "Queued", Count: pending.Length));
         await Parallel.ForEachAsync(pending, new ParallelOptions { CancellationToken = token, MaxDegreeOfParallelism = concurrency },
             async (row, cancellation) =>
@@ -107,7 +110,7 @@ public sealed class Synchronizer(IServerProvider server, TransferClient transfer
                 log?.Invoke("download", $"Downloading {row.FileName}.");
                 var resumeKey = TransferKeys.ForArchive(uri, row.Remote!.ServerHash, row.Remote.Size);
                 await transfers.DownloadAsync(uri, destination, resumeKey, ModInventory.MaxModBytes,
-                    individualOptions, progress, row.FileName, cancellation);
+                    downloadOptions, progress, row.FileName, cancellation, bandwidth: bandwidth, ranges: ranges);
                 downloads[row.FileName] = (destination, await ValidateAsync(destination, row.Remote!, cancellation));
                 progress?.Report(new(row.FileName, "Verified archive", Finished: Interlocked.Increment(ref done), Count: pending.Length));
             }
@@ -118,6 +121,8 @@ public sealed class Synchronizer(IServerProvider server, TransferClient transfer
                 log?.Invoke("warning", $"Individual download failed for {row.FileName}: {ex.Message}");
             }
         });
+        if (ranges.Supported == false)
+            log?.Invoke("download", "This origin does not support safe HTTP Range resume. Pause drains transfers; resume restarts incomplete archives.");
 
         var remaining = pending.Where(row => !downloads.ContainsKey(row.FileName)).ToArray();
         bool usedPack = false;
@@ -211,7 +216,9 @@ public sealed class Synchronizer(IServerProvider server, TransferClient transfer
                 progress?.Report(new("Complete mod pack", "Downloading full pack because individual files are unavailable"));
                 log?.Invoke("download", "Downloading the complete pack fallback.");
                 File.Delete(stamp);
-                await transfers.DownloadAsync(uri, pack, snapshot.Fingerprint, MaxPackBytes, options, progress, "Complete mod pack", token);
+                var packBandwidth = options.LimitKiBPerSecond > 0 ? new BandwidthGate(options.LimitKiBPerSecond) : null;
+                await transfers.DownloadAsync(uri, pack, snapshot.Fingerprint, MaxPackBytes,
+                    options with { LimitKiBPerSecond = 0 }, progress, "Complete mod pack", token, bandwidth: packBandwidth);
             }
 
             await using (var stream = new FileStream(pack, FileMode.Open, FileAccess.Read, FileShare.Read, 128 * 1024, true))

@@ -125,41 +125,41 @@ Exit criteria: all existing tests green; new foundation tests green; no behaviou
 
 1. [ ] Transfer job state machine + persisted queue metadata
 2. [x] Resume key = URL + server hash + expected size (not whole-manifest fingerprint)
-3. [ ] Range capability probe; “drain” pause when ranges unsupported
-4. [ ] Separate download / verify / install limiters; global token-bucket bandwidth
+3. [x] Range capability probe; drain messaging when ranges unsupported (partials discarded on 200-after-Range)
+4. [x] Global token-bucket bandwidth (`BandwidthGate`) shared across concurrent downloads
 5. [x] EWMA speed + aggregate ETA (size discovery when feed omits size still open)
 6. [ ] Reduce redundant hashing (reuse candidate SHA-256; seed hash cache)
-7. [x] Faster ZIP CRC via `System.IO.Hashing.Crc32` (scan progress still open)
-8. [ ] Activity log async/batch writes
+7. [x] Faster ZIP CRC via `System.IO.Hashing.Crc32` + inventory scan progress callback
+8. [x] Activity log batched/deferred writes
 
-Exit criteria: integration tests cover retry, cancel, interrupted install recovery, pack-fallback gate; no integrity shortcut.
+Exit criteria: integration tests cover retry, cancel, interrupted install recovery, pack-fallback gate; no integrity shortcut. **Partially met** — bandwidth/range/activity landed; persisted queue still open.
 
 ### Phase 4 — UI redesign foundation
 
-1. [ ] Token system redesign (agriculture dark + light + system) with named semantic colours for success/warning/error/info
+1. [x] Named theme token map (agriculture dark + light + system) with semantic success/warning/error/info brushes
 2. [x] Shell header badges (state-coloured) + dashboard readiness summary
 3. [ ] Control templates: buttons, inputs, DataGrid, scrollbars, tooltips, dialogs
 4. [ ] Responsive sidebar + wrap behaviour; DPI-safe text (no clipped primary actions)
-5. [ ] Preserve holiday lights (hit-test none, December gate, cheaper rebuild) — already present; keep through redesign
+5. [x] Preserve holiday lights (hit-test none, December gate) — already present; keep through redesign
 
 Exit criteria: visual language applied across all pages without functional regressions; style-order tests updated carefully.
 
 ### Phase 5 — Dashboard, Mod Manager, Server, Profiles
 
-1. Dashboard readiness checklist + primary CTA routing
-2. Mod Manager: search/sort/filter, attention-only view, multi-select, details, context actions
-3. Downloads page redesign (queues + progress + history)
-4. Server monitoring page with latency/stale markers
-5. Multi-profile management UI + import/export
-6. Launch → **Join Server** label + clipboard helper
+1. [x] Dashboard readiness summary + primary CTAs (sync/check/join/open mods)
+2. [x] Mod Manager: attention filter, detail explanations (multi-select/context still open)
+3. [~] Downloads page progress column (full queue sections still open)
+4. [ ] Server monitoring page with latency/stale markers
+5. [x] Multi-profile switch/duplicate/export UI (import still open)
+6. [x] Launch → **Join Server** label + clipboard helper
 
 ### Phase 6 — Settings, notifications, backups, diagnostics
 
-1. Settings IA (General, Appearance, FS25, Server Profiles, Downloads, Sync, Backups, Notifications, App Updates, Advanced, Diagnostics)
-2. Notification preferences + dedupe
-3. Backup retention UI (opt-in), integrity display, multi-restore
-4. Diagnostics panel + sanitized export improvements
-5. Tray/single-instance activation when already running
+1. [x] Settings IA (General, Appearance, FS25, Server Profiles, Downloads, Sync, Backups, Notifications, App Updates, Advanced, Diagnostics)
+2. [ ] Notification preferences + dedupe
+3. [ ] Backup retention UI (opt-in), integrity display, multi-restore
+4. [x] Diagnostics category + sanitized export entry point
+5. [ ] Tray/single-instance activation when already running
 
 ### Phase 7 — Security and performance pass
 

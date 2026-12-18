@@ -179,28 +179,60 @@ public sealed partial class ActivityLog(AppState state)
     private string Logs => Path.Combine(state.DirectoryPath, "logs");
     public string? WriteFailure { get; private set; }
 
+    private readonly List<Event> _pending = [];
+    private CancellationTokenSource? _flush;
+    private const int BatchSize = 8;
+
     public void Write(string category, string message)
     {
+        var entry = new Event(DateTimeOffset.UtcNow, category, Clean(message));
         lock (gate)
         {
-            try
+            _pending.Add(entry);
+            if (_pending.Count >= BatchSize)
             {
-                FileSafety.RejectLinks(Logs);
-                Directory.CreateDirectory(Logs);
-                foreach (var old in Directory.EnumerateFiles(Logs, "activity-*.jsonl")
-                    .OrderByDescending(File.GetLastWriteTimeUtc).Skip(12)) File.Delete(old);
-                string stem = "activity-" + DateTimeOffset.UtcNow.ToString("yyyyMMdd");
-                string file = Path.Combine(Logs, stem + ".jsonl");
-                for (int i = 1; File.Exists(file) && new FileInfo(file).Length >= 2 * 1024 * 1024; i++)
-                    file = Path.Combine(Logs, stem + "-" + i + ".jsonl");
-                FileSafety.RejectLinks(file);
-                File.AppendAllText(file, JsonSerializer.Serialize(new Event(DateTimeOffset.UtcNow, category, Clean(message))) + Environment.NewLine);
-                WriteFailure = null;
+                FlushPendingUnlocked();
+                return;
             }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or UpdaterException)
-            {
-                WriteFailure = "Activity could not be saved (" + ex.GetType().Name + ").";
-            }
+            _flush?.Cancel();
+            var cts = new CancellationTokenSource();
+            _flush = cts;
+            _ = FlushSoonAsync(cts.Token);
+        }
+    }
+
+    private async Task FlushSoonAsync(CancellationToken token)
+    {
+        try { await Task.Delay(250, token); }
+        catch (OperationCanceledException) { return; }
+        lock (gate)
+        {
+            if (_flush?.Token == token) FlushPendingUnlocked();
+        }
+    }
+
+    private void FlushPendingUnlocked()
+    {
+        if (_pending.Count == 0) return;
+        try
+        {
+            FileSafety.RejectLinks(Logs);
+            Directory.CreateDirectory(Logs);
+            foreach (var old in Directory.EnumerateFiles(Logs, "activity-*.jsonl")
+                .OrderByDescending(File.GetLastWriteTimeUtc).Skip(12)) File.Delete(old);
+            string stem = "activity-" + DateTimeOffset.UtcNow.ToString("yyyyMMdd");
+            string file = Path.Combine(Logs, stem + ".jsonl");
+            for (int i = 1; File.Exists(file) && new FileInfo(file).Length >= 2 * 1024 * 1024; i++)
+                file = Path.Combine(Logs, stem + "-" + i + ".jsonl");
+            FileSafety.RejectLinks(file);
+            var lines = string.Concat(_pending.Select(e => JsonSerializer.Serialize(e) + Environment.NewLine));
+            File.AppendAllText(file, lines);
+            _pending.Clear();
+            WriteFailure = null;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or UpdaterException)
+        {
+            WriteFailure = "Activity could not be saved (" + ex.GetType().Name + ").";
         }
     }
 
@@ -208,6 +240,7 @@ public sealed partial class ActivityLog(AppState state)
     {
         lock (gate)
         {
+            FlushPendingUnlocked();
             FileSafety.RejectLinks(Logs);
             if (!Directory.Exists(Logs)) return [];
             var items = new List<Event>();

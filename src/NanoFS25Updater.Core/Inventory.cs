@@ -15,19 +15,23 @@ public sealed class ModInventory
     public const long MaxModBytes = 12L << 30;
     public const long MaxExpandedBytes = 40L << 30;
     public const int MaxEntries = 50_000;
-    public async Task<IReadOnlyList<LocalMod>> ScanAsync(string directory, string cache, CancellationToken token, bool force = false)
+    public async Task<IReadOnlyList<LocalMod>> ScanAsync(string directory, string cache, CancellationToken token, bool force = false,
+        IProgress<(int Done, int Total, string Name)>? progress = null)
     {
         FileSafety.RejectLinks(directory);
         var old = force ? [] : await JsonFile.ReadAsync<List<LocalMod>>(cache, token) ?? [];
         var entries = old.GroupBy(m => m.FileName, StringComparer.OrdinalIgnoreCase)
             .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
-        var result = new List<LocalMod>();
+        var zips = Directory.EnumerateFiles(directory)
+            .Where(path => Path.GetExtension(path).Equals(".zip", StringComparison.OrdinalIgnoreCase))
+            .ToArray();
+        var result = new List<LocalMod>(zips.Length);
         var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var path in Directory.EnumerateFiles(directory))
+        int done = 0;
+        foreach (var path in zips)
         {
             token.ThrowIfCancellationRequested();
             var info = new FileInfo(path);
-            if (!info.Extension.Equals(".zip", StringComparison.OrdinalIgnoreCase)) continue;
             if (info.Attributes.HasFlag(FileAttributes.ReparsePoint))
                 throw new UpdaterException("A mod ZIP is a symbolic link or reparse point. Move it outside the active mods directory.");
             if (!names.Add(info.Name)) throw new UpdaterException("Two local mod ZIP names differ only by capitalization.");
@@ -35,9 +39,10 @@ public sealed class ModInventory
                 && cached.CreatedTicks == info.CreationTimeUtc.Ticks && cached.Size == info.Length && (cached.GiantsHash is not null || cached.Fault is not null))
             {
                 result.Add(cached);
-                continue;
             }
-            result.Add(await InspectAsync(path, info.Name, token));
+            else
+                result.Add(await InspectAsync(path, info.Name, token));
+            progress?.Report((++done, zips.Length, info.Name));
         }
         await JsonFile.WriteAsync(cache, result, token);
         return result;

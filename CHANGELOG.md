@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Started the 1.3.0 overhaul: settings schema/profile migration, readiness tones, pack-fallback confirmation, 5xx offline cache, scoped feed codes, Join Server clipboard helper, per-archive resume keys, EWMA speeds + aggregate ETA, faster ZIP CRC, Needs attention mod filter/details, dashboard readiness card, server profile switch/duplicate/export UI, and a safer named theme token map. See `docs/OVERHAUL_1.3.0.md`.
+- Continued the 1.3.0 overhaul: shared download bandwidth gate, range-capability tracking with drain-aware pause messaging, batched activity-log writes, inventory scan progress, Settings IA reorganized into General / Appearance / FS25 / Server Profiles / Downloads / Synchronization / Backups / Notifications / Updates / Advanced / Diagnostics, plus earlier schema/profile migration, readiness tones, pack-fallback confirmation, 5xx offline cache, scoped feed codes, Join Server clipboard helper, per-archive resume keys, EWMA speeds, Needs attention filter, and server profile switch/duplicate/export. See `docs/OVERHAUL_1.3.0.md`.
 
 ## 1.2.3
 

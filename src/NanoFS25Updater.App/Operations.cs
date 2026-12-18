@@ -74,6 +74,8 @@ public sealed partial class MainViewModel
         if (!_syncing) return;
         _paused = true;
         _work?.Cancel();
+        // Without origin Range + strong ETag support, pause drains workers; resume restarts incomplete archives.
+        Message = "Pausing downloads… Incomplete transfers restart unless the origin supports safe HTTP Range resume.";
     }
     [RelayCommand] private Task ResumeAsync() => SyncAsync();
 

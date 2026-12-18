@@ -5,7 +5,31 @@ using System.Net.Http.Headers;
 
 namespace NanoFS25Updater.Core;
 
-public sealed record TransferReceipt(long Bytes, string? ETag, DateTimeOffset? LastModified);
+public sealed record TransferReceipt(long Bytes, string? ETag, DateTimeOffset? LastModified, bool RangesSupported = false);
+
+/// <summary>
+/// Notes whether an origin accepted a safe Range resume (strong ETag + 206).
+/// Used so pause/resume messaging never implies continuation when the server cannot honour it.
+/// </summary>
+public sealed class RangeCapability
+{
+    private int _supported; // 0 unknown, 1 yes, -1 no
+    public bool? Supported => Volatile.Read(ref _supported) switch
+    {
+        1 => true,
+        -1 => false,
+        _ => null
+    };
+
+    public void Observe(bool rangesSupported)
+    {
+        // Once a host refuses ranges, keep that verdict for the sync session.
+        if (rangesSupported)
+            Interlocked.CompareExchange(ref _supported, 1, 0);
+        else
+            Volatile.Write(ref _supported, -1);
+    }
+}
 
 /// <summary>
 /// Builds stable resume keys for partial downloads. Prefer per-archive identity over whole-manifest fingerprints
@@ -25,7 +49,8 @@ public sealed class TransferClient(ServerHttp http)
     private sealed record Partial(string Key, string ETag);
 
     public async Task<TransferReceipt> DownloadAsync(Uri uri, string destination, string key, long limit, DownloadOptions options,
-        IProgress<TransferProgress>? progress, string name, CancellationToken token, bool signedApplicationRelease = false)
+        IProgress<TransferProgress>? progress, string name, CancellationToken token, bool signedApplicationRelease = false,
+        BandwidthGate? bandwidth = null, RangeCapability? ranges = null)
     {
         if (uri.Scheme is not ("http" or "https") || uri.UserInfo.Length != 0)
             throw new UpdaterException("An unsupported download URL was refused.");
@@ -34,7 +59,11 @@ public sealed class TransferClient(ServerHttp http)
         for (int attempt = 0; ; attempt++)
         {
             token.ThrowIfCancellationRequested();
-            try { return await AttemptAsync(uri, destination, key, limit, options, progress, name, token, signedApplicationRelease); }
+            try
+            {
+                return await AttemptAsync(uri, destination, key, limit, options, progress, name, token,
+                    signedApplicationRelease, bandwidth, ranges);
+            }
             catch (IOException) when (attempt < 2)
             {
                 progress?.Report(new(name, $"Retrying ({attempt + 1}/2)"));
@@ -44,7 +73,8 @@ public sealed class TransferClient(ServerHttp http)
     }
 
     private async Task<TransferReceipt> AttemptAsync(Uri uri, string destination, string key, long limit, DownloadOptions options,
-        IProgress<TransferProgress>? progress, string name, CancellationToken token, bool signedApplicationRelease)
+        IProgress<TransferProgress>? progress, string name, CancellationToken token, bool signedApplicationRelease,
+        BandwidthGate? bandwidth, RangeCapability? ranges)
     {
         string part = destination + ".part";
         string resumeFile = part + ".json";
@@ -85,6 +115,7 @@ public sealed class TransferClient(ServerHttp http)
         var etag = response.Headers.ETag;
         var contentRange = response.Content.Headers.ContentRange;
         long? total = response.Content.Headers.ContentLength;
+        bool rangesSupported = false;
         if (response.StatusCode == HttpStatusCode.PartialContent)
         {
             if (offset == 0 || contentRange?.Unit != "bytes" || contentRange.From != offset || contentRange.Length is null
@@ -93,12 +124,29 @@ public sealed class TransferClient(ServerHttp http)
             {
                 File.Delete(resumeFile);
                 File.Delete(part);
+                ranges?.Observe(false);
                 throw new IOException("The server returned an invalid partial response.");
             }
             total = contentRange.Length;
+            rangesSupported = true;
+            ranges?.Observe(true);
         }
         else
         {
+            if (offset > 0)
+            {
+                // Origin ignored Range — drain the partial so pause/resume does not pretend continuation is safe.
+                File.Delete(resumeFile);
+                File.Delete(part);
+                ranges?.Observe(false);
+            }
+            else if (response.Headers.AcceptRanges.Contains("bytes") && etag is { IsWeak: false })
+            {
+                rangesSupported = true;
+                ranges?.Observe(true);
+            }
+            else
+                ranges?.Observe(false);
             offset = 0;
             File.Delete(resumeFile);
             File.Delete(part);
@@ -135,13 +183,15 @@ public sealed class TransferClient(ServerHttp http)
                     recheckSpace = written + 64 * 1024 * 1024;
                 }
                 await output.WriteAsync(buffer.AsMemory(0, count), token);
-                double elapsed = clock.Elapsed.TotalSeconds;
-                if (options.LimitKiBPerSecond > 0)
+                if (bandwidth is { Enabled: true })
+                    await bandwidth.WaitAsync(count, token);
+                else if (options.LimitKiBPerSecond > 0)
                 {
-                    var delay = (written - offset) / (1024.0 * options.LimitKiBPerSecond) - elapsed;
+                    double elapsedSoFar = clock.Elapsed.TotalSeconds;
+                    var delay = (written - offset) / (1024.0 * options.LimitKiBPerSecond) - elapsedSoFar;
                     if (delay > 0) await Task.Delay(TimeSpan.FromSeconds(delay), token);
-                    elapsed = clock.Elapsed.TotalSeconds;
                 }
+                double elapsed = clock.Elapsed.TotalSeconds;
                 if (elapsed - lastReport >= .25)
                 {
                     double window = Math.Max(elapsed - sampleAt, 0.01);
@@ -162,6 +212,6 @@ public sealed class TransferClient(ServerHttp http)
         File.Move(part, destination, overwrite: true);
         File.Delete(resumeFile);
         progress?.Report(new(name, "Downloaded", written, total, (written - offset) / Math.Max(clock.Elapsed.TotalSeconds, .01)));
-        return new(written, etag?.ToString(), response.Content.Headers.LastModified);
+        return new(written, etag?.ToString(), response.Content.Headers.LastModified, rangesSupported);
     }
 }

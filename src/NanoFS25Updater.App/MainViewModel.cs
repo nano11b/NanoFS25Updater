@@ -74,6 +74,7 @@ public sealed partial class MainViewModel : ObservableObject
     public bool CanHide => _settings.Tray && _settings.MinimizeToTray;
     public bool TrayEnabled => _settings.Tray;
     public string VersionLabel => $"Version {ApplicationUpdates.CurrentVersion}";
+    public string DiagnosticsOs => Environment.OSVersion.VersionString;
     public string PublisherVersion => $"Seven Labs · {VersionLabel}";
     public string? EnteredCode { private get; set; }
     public IReadOnlyList<Navigation> NavigationItems { get; } =
@@ -87,7 +88,12 @@ public sealed partial class MainViewModel : ObservableObject
         "All mods", "Needs attention", "Missing", "Updates", "Verified", "Corrupted",
         "Personal", "No longer required", "Unverified and DLC"
     ];
-    public string[] SettingsCategories { get; } = ["All", "Game", "Profile", "Mods", "Server", "Advanced"];
+    public string[] SettingsCategories { get; } =
+    [
+        "General", "Appearance", "Farming Simulator 25", "Server Profiles", "Downloads",
+        "Synchronization", "Backups and Storage", "Notifications", "Application Updates",
+        "Advanced", "Diagnostics"
+    ];
     public string[] ActivityFilters { get; } = ["All events", "Errors", "Warnings", "Info"];
     public ICollectionView Mods { get; }
     public ObservableCollection<DownloadRow> Transfers { get; } = [];
@@ -155,7 +161,7 @@ public sealed partial class MainViewModel : ObservableObject
     [ObservableProperty] private string activitySearch = "";
     [ObservableProperty] private string activityFilter = "All events";
     [ObservableProperty] private bool activityEmpty = true;
-    [ObservableProperty] private string settingsCategory = "All";
+    [ObservableProperty] private string settingsCategory = "General";
     [ObservableProperty] private string bannerTitle = "";
     [ObservableProperty] private string bannerText = "";
     [ObservableProperty] private string bannerKind = "Info";
@@ -266,11 +272,18 @@ public sealed partial class MainViewModel : ObservableObject
         { Message = "Windows could not open the link."; }
     }
 
-    public bool ShowSettingsGame => SettingsCategory is "All" or "Game";
-    public bool ShowSettingsProfile => SettingsCategory is "All" or "Profile";
-    public bool ShowSettingsMods => SettingsCategory is "All" or "Mods";
-    public bool ShowSettingsServer => SettingsCategory is "All" or "Server";
-    public bool ShowSettingsAdvanced => SettingsCategory is "All" or "Advanced";
+    public bool ShowSettingsGeneral => SettingsCategory is "General";
+    public bool ShowSettingsAppearance => SettingsCategory is "Appearance";
+    public bool ShowSettingsGame => SettingsCategory is "Farming Simulator 25";
+    public bool ShowSettingsProfile => SettingsCategory is "Farming Simulator 25";
+    public bool ShowSettingsMods => SettingsCategory is "Backups and Storage";
+    public bool ShowSettingsServer => SettingsCategory is "Server Profiles";
+    public bool ShowSettingsDownloads => SettingsCategory is "Downloads";
+    public bool ShowSettingsSync => SettingsCategory is "Synchronization";
+    public bool ShowSettingsNotifications => SettingsCategory is "Notifications";
+    public bool ShowSettingsUpdates => SettingsCategory is "Application Updates";
+    public bool ShowSettingsAdvanced => SettingsCategory is "Advanced";
+    public bool ShowSettingsDiagnostics => SettingsCategory is "Diagnostics";
     public bool BannerIsWarning => BannerKind == "Warning";
     public bool BannerIsError => BannerKind == "Error";
     public bool BannerIsInfo => BannerKind is not ("Warning" or "Error");
@@ -618,11 +631,18 @@ public sealed partial class MainViewModel : ObservableObject
 
     partial void OnSettingsCategoryChanged(string value)
     {
+        OnPropertyChanged(nameof(ShowSettingsGeneral));
+        OnPropertyChanged(nameof(ShowSettingsAppearance));
         OnPropertyChanged(nameof(ShowSettingsGame));
         OnPropertyChanged(nameof(ShowSettingsProfile));
         OnPropertyChanged(nameof(ShowSettingsMods));
         OnPropertyChanged(nameof(ShowSettingsServer));
+        OnPropertyChanged(nameof(ShowSettingsDownloads));
+        OnPropertyChanged(nameof(ShowSettingsSync));
+        OnPropertyChanged(nameof(ShowSettingsNotifications));
+        OnPropertyChanged(nameof(ShowSettingsUpdates));
         OnPropertyChanged(nameof(ShowSettingsAdvanced));
+        OnPropertyChanged(nameof(ShowSettingsDiagnostics));
     }
 
     partial void OnBannerKindChanged(string value)
