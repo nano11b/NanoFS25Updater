@@ -75,9 +75,13 @@ public sealed partial class MainViewModel
         ModLibraryEmpty = !FilteredModLibrary.Cast<object>().Any();
         int localCount = entries.Count(e => e.Source is "Local" or "Both");
         int remoteCount = entries.Count(e => e.Source is "Server" or "Server DLC" or "Both");
+        var cacheStats = SharedModCache.UnderAppData(_state.DirectoryPath).Stats();
+        string cacheLabel = cacheStats.ObjectCount == 0
+            ? "shared cache empty"
+            : $"shared cache {cacheStats.ObjectCount} object(s) · {cacheStats.SizeLabel}";
         ModLibrarySummary = entries.Count == 0
-            ? "No archives indexed yet. Check the active server or verify local ZIPs first."
-            : $"{entries.Count} known archive(s) · {localCount} local · {remoteCount} on server list. Shared content cache comes later in 1.4.0.";
+            ? $"No archives indexed yet. Check the active server or verify local ZIPs first. ({cacheLabel})"
+            : $"{entries.Count} known archive(s) · {localCount} local · {remoteCount} on server list · {cacheLabel}.";
         OnPropertyChanged(nameof(FilteredModLibrary));
         OnPropertyChanged(nameof(ModLibraryEmpty));
     }

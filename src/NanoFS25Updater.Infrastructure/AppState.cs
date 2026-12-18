@@ -328,7 +328,8 @@ public sealed class UpdaterServices(AppState state, ServerHttp http, TransferCli
 
     public Synchronizer Sync(AppSettings settings, string modsDirectory, GameInstallation? game = null, GameProfile? profile = null) =>
         new(Server(settings), transfer, inventory, SyncPaths.Create(modsDirectory, state.DirectoryPath, settings.Server),
-            GameDiscovery.IsRunning, log.Write, () => DlcDiscovery.Read(game, profile));
+            GameDiscovery.IsRunning, log.Write, () => DlcDiscovery.Read(game, profile),
+            SharedModCache.UnderAppData(state.DirectoryPath));
 
     public static ServiceProvider Build(string? directory = null) => new ServiceCollection()
         .AddSingleton(new AppState(directory)).AddSingleton(_ => ServerHttp.Create()).AddSingleton<ServerHttp>()
