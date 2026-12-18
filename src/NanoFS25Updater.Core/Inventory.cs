@@ -24,26 +24,35 @@ public sealed class ModInventory
             .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
         var zips = Directory.EnumerateFiles(directory)
             .Where(path => Path.GetExtension(path).Equals(".zip", StringComparison.OrdinalIgnoreCase))
+            .Select(path => new FileInfo(path))
             .ToArray();
-        var result = new List<LocalMod>(zips.Length);
         var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        int done = 0;
-        foreach (var path in zips)
+        foreach (var info in zips)
         {
-            token.ThrowIfCancellationRequested();
-            var info = new FileInfo(path);
             if (info.Attributes.HasFlag(FileAttributes.ReparsePoint))
                 throw new UpdaterException("A mod ZIP is a symbolic link or reparse point. Move it outside the active mods directory.");
             if (!names.Add(info.Name)) throw new UpdaterException("Two local mod ZIP names differ only by capitalization.");
-            if (entries.TryGetValue(info.Name, out var cached) && cached.ModifiedTicks == info.LastWriteTimeUtc.Ticks
-                && cached.CreatedTicks == info.CreationTimeUtc.Ticks && cached.Size == info.Length && (cached.GiantsHash is not null || cached.Fault is not null))
-            {
-                result.Add(cached);
-            }
-            else
-                result.Add(await InspectAsync(path, info.Name, token));
-            progress?.Report((++done, zips.Length, info.Name));
         }
+
+        var result = new LocalMod[zips.Length];
+        int done = 0;
+        int degree = Math.Clamp(Environment.ProcessorCount / 2, 1, 4);
+        await Parallel.ForEachAsync(Enumerable.Range(0, zips.Length),
+            new ParallelOptions { CancellationToken = token, MaxDegreeOfParallelism = degree },
+            async (index, cancellation) =>
+            {
+                var info = zips[index];
+                LocalMod mod;
+                if (entries.TryGetValue(info.Name, out var cached) && cached.ModifiedTicks == info.LastWriteTimeUtc.Ticks
+                    && cached.CreatedTicks == info.CreationTimeUtc.Ticks && cached.Size == info.Length
+                    && (cached.GiantsHash is not null || cached.Fault is not null))
+                    mod = cached;
+                else
+                    mod = await InspectAsync(info.FullName, info.Name, cancellation);
+                result[index] = mod;
+                var finished = Interlocked.Increment(ref done);
+                progress?.Report((finished, zips.Length, info.Name));
+            });
         await JsonFile.WriteAsync(cache, result, token);
         return result;
     }

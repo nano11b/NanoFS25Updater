@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Continued the 1.3.0 overhaul: server latency/freshness/stale markers with connection history, opt-in backup retention + integrity verification, shared bandwidth gate, Settings IA, profile import/export, Downloads queues, notification dedupe, readiness tones, pack-fallback confirmation, Join Server clipboard helper, and Needs attention filter. See `docs/OVERHAUL_1.3.0.md`.
+- Continued the 1.3.0 overhaul: parallel inventory scans, debounced holiday lights, DPI-safer shell minimums, themed scroll/tooltip polish, expanded HTTP trust documentation, server latency/freshness markers, opt-in backup retention, Settings IA, profile import/export, Downloads queues, and notification dedupe. See `docs/OVERHAUL_1.3.0.md`.
 
 ## 1.2.3
 

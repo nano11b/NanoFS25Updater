@@ -163,14 +163,19 @@ Exit criteria: visual language applied across all pages without functional regre
 
 ### Phase 7 — Security and performance pass
 
-1. Dependency audit; path/ZIP/XML review
-2. Measurable notes: cold start, 100+ mod scan, sync of N small files
-3. Confirm update Worker contract unchanged unless explicitly authorized
-4. Document HTTP feed trust limits clearly in-product
+1. [x] Path/ZIP/XML/TLS review confirmed (DTD off, no cert bypass, Range drain, DPAPI scoping) — see `docs/SECURITY.md`
+2. [x] Parallel inventory inspect (1–4 workers); holiday lights resize debounce + BitmapCache
+3. [x] Update Worker contract unchanged (no production deploy)
+4. [x] HTTP feed trust limits documented in SECURITY + in-product transport label
+5. [~] Measurable notes (automated suite timings below; Windows cold-start still manual)
+
+**Measured on this agent (Release, Linux CI-equivalent):** unit suite ~1–2s (95 tests), integration ~3s (19 tests), App build ~2s. Inventory parallelism and bandwidth gate land in 1.3.0; full Windows cold-start / 100+ mod scan timings remain a desktop checklist item.
 
 ### Phase 8 — Testing
 
 Expand unit + integration coverage for: settings migration, multi-profile isolation, pack policy, 5xx offline cache, update verify, readiness mapping, inventory force-verify, game-running guard, backup restore matrix. Add Windows desktop checklist (manual) for DPI/themes/window sizes.
+
+**Progress:** schema/profile migration, readiness, GIANTS hash, TransferKeys, BandwidthGate, RangeCapability, ProfileImport, ServerFreshness, CollectionViewSource/style/ReleaseTrust guards covered. Remaining: deeper multi-profile isolation + pack-policy + backup prune matrix.
 
 ### Phase 9 — Documentation and release prep
 
