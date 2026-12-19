@@ -2,7 +2,7 @@
 
 | Project | Responsibility |
 | --- | --- |
-| Core | Models, path and ZIP validation, inventory and checksums, transport, synchronization, backups, recovery |
+| Core | Models, path and ZIP validation, inventory and checksums, transport, synchronization, backups, recovery, automation, scheduling, health, planning, and local analytics |
 | ServerProviders | Dedicated-server provider interface implementation, GIANTS XML and public listing discovery |
 | Infrastructure | Windows game discovery and launch, profile editing, local state, credentials, activity and diagnostics, application-update client |
 | App | WPF, CommunityToolkit.Mvvm, setup, dashboard, management and tray |

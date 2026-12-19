@@ -95,26 +95,40 @@ public sealed partial class MainViewModel : ObservableObject
         new("Dashboard", "\uE80F", "Overview"),
         new("Servers", "\uE8F1", "Overview"),
         new("Server", "\uE968", "Overview"),
+        new("Health Center", "\uE95E", "Overview"),
         new("Mod Manager", "\uE8A9", "Mods"),
         new("Mod Library", "\uE8CE", "Mods"),
         new("Downloads", "\uE896", "Mods"),
+        new("Automation", "\uE945", "Automation"),
+        new("Scheduler", "\uE787", "Automation"),
+        new("Notifications", "\uEA8F", "Automation"),
         new("Backups", "\uE8B7", "Management"),
         new("Storage", "\uEDA2", "Management"),
-        new("Notifications", "\uEA8F", "Management"),
         new("Activity", "\uE823", "Management"),
-        new("Settings", "\uE713", "App"),
-        new("Help and Support", "\uE897", "App"),
-        new("About", "\uE946", "App")
+        new("Statistics", "\uE9D2", "Management"),
+        new("Settings", "\uE713", "Application"),
+        new("Help and Support", "\uE897", "Application"),
+        new("About", "\uE946", "Application")
     ];
     public IReadOnlyList<NavigationGroup> NavigationGroups { get; } =
     [
-        new("Overview", [new("Dashboard", "\uE80F", "Overview"), new("Servers", "\uE8F1", "Overview"), new("Server", "\uE968", "Overview")]),
+        new("Overview", [
+            new("Dashboard", "\uE80F", "Overview"), new("Servers", "\uE8F1", "Overview"),
+            new("Server", "\uE968", "Overview"), new("Health Center", "\uE95E", "Overview")
+        ]),
         new("Mods", [new("Mod Manager", "\uE8A9", "Mods"), new("Mod Library", "\uE8CE", "Mods"), new("Downloads", "\uE896", "Mods")]),
+        new("Automation", [
+            new("Automation", "\uE945", "Automation"), new("Scheduler", "\uE787", "Automation"),
+            new("Notifications", "\uEA8F", "Automation")
+        ]),
         new("Management", [
             new("Backups", "\uE8B7", "Management"), new("Storage", "\uEDA2", "Management"),
-            new("Notifications", "\uEA8F", "Management"), new("Activity", "\uE823", "Management")
+            new("Activity", "\uE823", "Management"), new("Statistics", "\uE9D2", "Management")
         ]),
-        new("App", [new("Settings", "\uE713", "App"), new("Help and Support", "\uE897", "App"), new("About", "\uE946", "App")])
+        new("Application", [
+            new("Settings", "\uE713", "Application"), new("Help and Support", "\uE897", "Application"),
+            new("About", "\uE946", "Application")
+        ])
     ];
     // Flat list kept for smoke tests and any code that still enumerates NavigationItems.
     public string[] Filters { get; } =
@@ -254,6 +268,8 @@ public sealed partial class MainViewModel : ObservableObject
 
     public async Task InitializeAsync()
     {
+        var startupClock = System.Diagnostics.Stopwatch.StartNew();
+        _sessionStarted = DateTimeOffset.Now;
         _log.Write("startup", "Updater started.");
         try
         {
@@ -265,13 +281,22 @@ public sealed partial class MainViewModel : ObservableObject
             _log.Write("startup", "Game and profile detection finished.");
             await LoadCachedMapAsync(CancellationToken.None);
             await LoadHistoryAsync();
+            await RefreshAutomationAsync();
+            await RefreshSchedulerAsync();
+            await RefreshHealthAsync();
             _previous = await ReadPreviousManifestAsync();
             if (!_settings.SetupComplete) { Navigate("Setup"); Message = "Follow setup to locate FS25 and connect to your server."; }
             else if (_settings.AutoCheck && HasFeedAccess()) await CheckAsync();
             if (_settings.Release is { AutoCheck: true, Manifest: not null }) await CheckApplicationUpdateAsync(false);
+            if (!_startupAutomationRan)
+            {
+                _startupAutomationRan = true;
+                await RunAutomationTriggerAsync(AutomationTriggers.Startup);
+            }
             _log.Write("startup", $"Initial page loaded ({Page}).");
             _log.Write("startup", "Background services started.");
             _log.Write("startup", "Startup completed.");
+            await new LocalAnalyticsStore(_state.DirectoryPath).RecordAsync("startup-ms", startupClock.Elapsed.TotalMilliseconds, "ms");
         }
         catch (Exception error)
         {
@@ -289,7 +314,12 @@ public sealed partial class MainViewModel : ObservableObject
         while (Busy) await Task.Delay(100);
     }
 
-    public void Stop() { _timer.Stop(); _work?.Cancel(); }
+    public void Stop()
+    {
+        _timer.Stop();
+        _work?.Cancel();
+        _jobs.CancelAll("Application shutting down.");
+    }
 
     [RelayCommand] private void Navigate(string? next)
     {
@@ -303,8 +333,13 @@ public sealed partial class MainViewModel : ObservableObject
         if (next == "Mod Library") _ = RefreshModLibraryAsync();
         if (next == "Storage") RefreshStorage();
         if (next == "Notifications") _ = RefreshNotificationCenterAsync();
-        if (next == "Dashboard") RefreshReadinessChecklist();
+        if (next == "Dashboard") { RefreshReadinessChecklist(); RefreshDashboardIntelligence(); }
         if (next == "Backups" && !Busy) _ = LoadBackupsAsync();
+        if (next == "Health Center") _ = RefreshHealthAsync();
+        if (next == "Automation") _ = RefreshAutomationAsync();
+        if (next == "Scheduler") _ = RefreshSchedulerAsync();
+        if (next == "Statistics") _ = RefreshAnalyticsAsync();
+        if (next == "Server") _ = RefreshIntelligentPlanAsync();
     }
 
     [RelayCommand] private void ShowMods(string? filter)
@@ -460,6 +495,8 @@ public sealed partial class MainViewModel : ObservableObject
             SendNotification("Server mod updates detected", ChangeSummary);
             _log.Write("manifest", ChangeSummary);
         }
+        _lastFingerprint = snapshot.Fingerprint;
+        _ = RecordManifestHistoryAsync(snapshot);
         _previous = snapshot;
     }
 
@@ -600,6 +637,14 @@ public sealed partial class MainViewModel : ObservableObject
     {
         SetReadiness();
         RefreshHolidayLights();
+        bool gameRunning = GameDiscovery.IsRunning();
+        if (_wasGameRunning && !gameRunning) _ = RunAutomationTriggerAsync(AutomationTriggers.GameClosed);
+        _wasGameRunning = gameRunning;
+        if (_settings.SetupComplete && !Busy)
+        {
+            try { await RunDueScheduledJobsAsync(); }
+            catch (Exception ex) { Fail(ex, "A scheduled job could not finish."); }
+        }
         if (_polling || Busy || !_settings.AutoCheck || Page == "Setup" || !_settings.SetupComplete || !HasFeedAccess()) return;
         var localNow = DateTimeOffset.Now;
         if (!SyncScheduleGate.AllowsAutoCheck(_settings.SyncSchedule, localNow)) return;
@@ -609,7 +654,13 @@ public sealed partial class MainViewModel : ObservableObject
             var now = DateTimeOffset.UtcNow;
             if (now >= _nextFull)
             {
+                bool wasOffline = _offline;
+                var previousFingerprint = _snapshot?.Fingerprint;
                 await CheckAsync();
+                if (wasOffline && !_offline) await RunAutomationTriggerAsync(AutomationTriggers.ConnectivityRestored);
+                if (previousFingerprint is not null && _snapshot is not null && previousFingerprint != _snapshot.Fingerprint)
+                    await RunAutomationTriggerAsync(AutomationTriggers.ManifestChanged);
+                _wasOffline = _offline;
                 bool diskReady = _profile is { Error: null, ModsDirectory: not null };
                 if (SyncScheduleGate.AllowsAutoSync(
                         _settings.AutoSync,
@@ -826,6 +877,8 @@ public sealed partial class MainViewModel : ObservableObject
     {
         _lastLatencyMs = live ? (int)Math.Clamp(Math.Round(elapsed.TotalMilliseconds), 0, int.MaxValue) : null;
         ServerLatency = live ? ServerFreshness.FormatLatency(elapsed) : "Unavailable";
+        if (live)
+            _ = new LocalAnalyticsStore(_state.DirectoryPath).RecordAsync("server-latency-ms", elapsed.TotalMilliseconds, "ms", _settings.ActiveProfileId);
     }
 
     private void RefreshFreshness(DateTimeOffset checkedAt, bool offline)

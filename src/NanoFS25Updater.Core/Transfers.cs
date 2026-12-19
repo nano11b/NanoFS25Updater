@@ -56,6 +56,7 @@ public sealed class TransferClient(ServerHttp http)
             throw new UpdaterException("An unsupported download URL was refused.");
         FileSafety.RejectLinks(destination);
         Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
+        int attempts = AdaptiveDownload.BoundedAttempts(options.RetryAttempts);
         for (int attempt = 0; ; attempt++)
         {
             token.ThrowIfCancellationRequested();
@@ -64,10 +65,10 @@ public sealed class TransferClient(ServerHttp http)
                 return await AttemptAsync(uri, destination, key, limit, options, progress, name, token,
                     signedApplicationRelease, bandwidth, ranges);
             }
-            catch (IOException) when (attempt < 2)
+            catch (IOException) when (attempt + 1 < attempts)
             {
-                progress?.Report(new(name, $"Retrying ({attempt + 1}/2)"));
-                await Task.Delay(TimeSpan.FromSeconds(1 << attempt), token);
+                progress?.Report(new(name, $"Retrying ({attempt + 1}/{attempts - 1})"));
+                await Task.Delay(AdaptiveDownload.RetryDelay(attempt, attempt), token);
             }
         }
     }

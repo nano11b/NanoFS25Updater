@@ -10,7 +10,8 @@ The installed version comes from the localized `modDesc.xml` inside the ZIP. Ver
 
 ## Transfer and installation
 
-- Download changed or missing mods using public individual links, at two concurrent transfers by default. A shared token-bucket bandwidth gate applies the KiB/s cap across workers. Fallback uses the outer ZIP for filenames that could not be fetched individually; the desktop app confirms before downloading a complete pack.
+- Download changed or missing mods using public individual links, at two concurrent transfers by default. Optional adaptive concurrency stays within the configured 1–6 limit and drops toward one worker after repeated failures. A shared token-bucket bandwidth gate applies the KiB/s cap across workers. Fallback uses the outer ZIP for filenames that could not be fetched individually; the desktop app confirms before downloading a complete pack.
+- The desktop **Preview sync** action builds an intelligent plan: download, reuse verified cache, replace after backup, or leave personal files untouched. Installation still revalidates the live manifest.
 - Cache the outer pack when the active fingerprint matches and the needed archives have known checksums. The cache itself must pass SHA-256 before reuse, and extracted archives are verified again. A manifest change invalidates cache reuse.
 - After a verified download (or profile-cache hit), archives are also stored in the shared SHA-256 content-addressed library under app data. Later syncs for any profile may copy a matching object into the profile download cache after re-verification. Hard links are not used.
 - Desktop **Preview sync** runs a check and summarizes pending work without downloading or installing (parity with CLI `--dry-run` intent). Switching servers from the Servers browser also builds a switch preview banner; `gameSettings.xml` is never edited automatically during a switch.

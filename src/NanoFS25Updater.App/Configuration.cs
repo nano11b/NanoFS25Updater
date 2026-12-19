@@ -83,6 +83,7 @@ public sealed partial class MainViewModel
         Notifications = _settings.Notifications;
         HolidayLights = _settings.HolidayLights;
         LoadAutomationSettings();
+        LoadIntelligenceSettings();
         RefreshHolidayLights();
         CachePack = _settings.Download.CachePack;
         PreferIndividual = _settings.Server.PreferIndividual;
@@ -368,8 +369,15 @@ public sealed partial class MainViewModel
             HolidayLights = HolidayLights,
             BackupRetentionDays = Number(BackupRetentionDays, 0, 3650, "Backup retention days"),
             SyncSchedule = ReadAutomationSettings(),
-            Download = new(Number(Concurrency, 1, 6, "Parallel downloads"), Number(Bandwidth, 0, 1024 * 1024, "Bandwidth limit"), CachePack),
-            Release = new(release, ReleaseChannel, AppUpdateAuto)
+            Download = new(Number(Concurrency, 1, 6, "Parallel downloads"), Number(Bandwidth, 0, 1024 * 1024, "Bandwidth limit"), CachePack,
+                AdaptiveConcurrency, _settings.Download.MinConcurrency, _settings.Download.MaxConcurrency, _settings.Download.RetryAttempts),
+            Release = new(release, ReleaseChannel, AppUpdateAuto),
+            AutomationPermissions = ReadPermissions(),
+            ConfigurationPreset = ConfigurationPresets.Normalize(ConfigurationPreset),
+            LaunchMode = LaunchModes.Normalize(LaunchMode),
+            IntegrityMonitorEnabled = IntegrityMonitorEnabled,
+            CacheRetentionDays = Number(CacheRetentionDays, 0, 3650, "Cache retention days"),
+            NotificationPreferences = NotificationPreferences.Normalize(_settings.NotificationPreferences with { QuietHoursEnabled = QuietHoursEnabled })
         };
         if (server.CommunityFeed is null && EnteredCode is { Length: > 0 } code) _state.SaveCode(server, code);
         EnteredCode = null;

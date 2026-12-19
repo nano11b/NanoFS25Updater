@@ -1,8 +1,8 @@
 # Nano’s Easy Updater for FS25 Servers
 
-Seven Labs · 1.3.0 · Windows x64
+Seven Labs · 1.5.0 · Windows x64
 
-Nano’s FS25 Updater prepares your installed game to join a dedicated Farming Simulator 25 server. It locates the active mods directory, compares the server’s active list to local ZIPs, downloads required files, verifies their original bytes, and backs up replaced archives. The default profile is **Impulse101 - NYC**. Version 1.3.0 adds readiness-driven UI, multi-server profiles, safer pack fallback, shared bandwidth limiting, and expanded diagnostics — see [`docs/OVERHAUL_1.3.0.md`](docs/OVERHAUL_1.3.0.md) and [`docs/DEVELOPMENT_REPORT_1.3.0.md`](docs/DEVELOPMENT_REPORT_1.3.0.md).
+Nano’s FS25 Updater prepares your installed game to join a dedicated Farming Simulator 25 server. It locates the active mods directory, compares the server’s active list to local ZIPs, downloads required files, verifies their original bytes, and backs up replaced archives. The default profile is **Impulse101 - NYC**. Version 1.5.0 adds local automation, a maintenance scheduler, Health Center, sync planning, and reliability work on top of 1.4.0 — see [`docs/RELEASE_NOTES_1.5.0.md`](docs/RELEASE_NOTES_1.5.0.md) and [`docs/DEVELOPMENT_REPORT_1.5.0.md`](docs/DEVELOPMENT_REPORT_1.5.0.md). This branch is a development build and is not a published release.
 
 The updater changes mod archives and, when you approve it, the active mods directory in `gameSettings.xml`. It does not update the game itself or replace the platform launcher’s own update process.
 
@@ -30,11 +30,13 @@ dotnet test tests/NanoFS25Updater.UnitTests/NanoFS25Updater.UnitTests.csproj -c 
 dotnet test tests/NanoFS25Updater.IntegrationTests/NanoFS25Updater.IntegrationTests.csproj -c Release
 ```
 
-The release script also needs an installed Inno Setup compiler. The two release packages and digest file are placed in `artifacts/v1.3.0`.
+The release script also needs an installed Inno Setup compiler. The two release packages and digest file are placed in `artifacts/v1.5.0`.
 
 Application updates default to the Seven Labs update server at [updates.seven-labs.com](https://updates.seven-labs.com). See [update-server/](update-server/) and the [release process](docs/RELEASE_PROCESS.md).
 
 - [Architecture and provider contracts](docs/ARCHITECTURE.md)
+- [Automation guide](docs/AUTOMATION_GUIDE.md)
+- [Recovery guide](docs/RECOVERY_GUIDE.md)
 - [Development and testing](docs/DEVELOPMENT.md)
 - [Server configuration](docs/SERVER_CONFIGURATION.md)
 - [Synchronization and checksums](docs/SYNCHRONIZATION.md)

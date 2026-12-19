@@ -80,8 +80,14 @@ public sealed class Synchronizer(IServerProvider server, TransferClient transfer
         var downloads = new System.Collections.Concurrent.ConcurrentDictionary<string, (string Path, LocalMod Mod)>(StringComparer.OrdinalIgnoreCase);
         var failures = new System.Collections.Concurrent.ConcurrentBag<(string File, string Reason)>();
         int done = 0;
-        int concurrency = Math.Clamp(options.Concurrency, 1, 6);
-        if (options.LimitKiBPerSecond > 0) concurrency = Math.Min(concurrency, options.LimitKiBPerSecond);
+        int concurrency = AdaptiveDownload.SuggestConcurrency(
+            options.Concurrency,
+            options.MinConcurrency,
+            options.MaxConcurrency,
+            recentBytesPerSecond: 0,
+            consecutiveFailures: 0,
+            options.AdaptiveConcurrency);
+        if (options.LimitKiBPerSecond > 0) concurrency = Math.Min(concurrency, Math.Max(1, options.LimitKiBPerSecond));
         // Shared token bucket keeps the global KiB/s cap accurate across concurrent workers.
         var bandwidth = options.LimitKiBPerSecond > 0 ? new BandwidthGate(options.LimitKiBPerSecond) : null;
         var ranges = new RangeCapability();

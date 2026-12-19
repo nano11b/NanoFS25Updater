@@ -151,7 +151,14 @@ public sealed record TransferProgress(string Name, string Stage, long Bytes = 0,
     public TimeSpan? Remaining => Speed > 0 && Total is { } total && total >= Bytes
         ? TimeSpan.FromSeconds(Math.Min((total - Bytes) / Speed, TimeSpan.MaxValue.TotalSeconds / 2)) : null;
 }
-public sealed record DownloadOptions(int Concurrency = 2, int LimitKiBPerSecond = 0, bool CachePack = true);
+public sealed record DownloadOptions(
+    int Concurrency = 2,
+    int LimitKiBPerSecond = 0,
+    bool CachePack = true,
+    bool AdaptiveConcurrency = false,
+    int MinConcurrency = 1,
+    int MaxConcurrency = 6,
+    int RetryAttempts = 3);
 public sealed record SyncResult(
     SyncPlan Plan,
     int Installed,
