@@ -15,7 +15,10 @@ The updater runs as the current Windows user. It requires write access only to t
 - No external analytics, advertising, or tracking are enabled. Local statistics stay on disk. Optional automatic downloading, startup, and tray behavior are controlled by the user. Automatic synchronization remains opt-in and requires a live check, free disk space, completed setup, a closed game, and (when configured) an allowed schedule / maintenance window.
 - Automation rules cannot execute shell commands or scripts. File-changing automation, scheduled sync, retry, and cache-maintenance actions require explicit permission flags. Settings schema upgrades copy the previous `settings.json` to a `.bak` file before writing schema 3.
 - The shared mod library cache stores verified archives by SHA-256 under the app-data `library/objects` folder. Objects are re-hashed before reuse and copied with safe copies (hard links are not used). Corrupt objects are discarded. Collection export/import and server profile export never include feed codes.
-- Server history, the in-app notification center, automation history, and local analytics are local files under app data. They do not leave the machine. Discord and other external notification providers stay disabled.
+- Server history, the in-app notification center, automation history, and local analytics are local files under app data. They do not leave the machine unless you enable an optional Discord webhook.
+- Community packages and announcement feeds are untrusted input. HTML is sanitized to text, package size and schema are limited, and imported profiles never start downloads or change game settings.
+- Discord webhook URLs are stored with Windows DPAPI and omitted from logs, diagnostics, and exports. Rich Presence stays off until enabled and never includes credentials or local paths.
+- Settings schema upgrades copy the previous `settings.json` to a `.bak` file before writing schema 4.
 
 ## Application updates
 

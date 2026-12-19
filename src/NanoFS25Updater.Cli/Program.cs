@@ -5,7 +5,7 @@ using NanoFS25Updater.Infrastructure;
 
 string usage = $"""
     Nano's FS25 Updater {ApplicationUpdates.CurrentVersion}
-    nanofs25updater detect|status|check|sync|verify|launch|diagnostics|server|live-check|profiles|readiness|health|jobs|cache-stats|activity
+    nanofs25updater detect|status|check|sync|verify|launch|diagnostics|server|live-check|profiles|readiness|health|jobs|cache-stats|activity|communities|announcements|events
       --profile FILE.json          Load a non-secret server profile
       --game-profile DIRECTORY    Select an FS25 user-data directory or gameSettings.xml
       --mods-directory DIRECTORY  Use this explicit local mods folder
@@ -116,6 +116,28 @@ try
             var hits = await new CacheHitStore(state.DirectoryPath).ReadAsync(token);
             Print(new { stats.ObjectCount, stats.TotalBytes, hits.Hits, hits.Misses, hits.BandwidthSavedBytes, hits.HitRateLabel },
                 $"{stats.ObjectCount} object(s) · {ByteFormatter.Format(stats.TotalBytes)} · {hits.HitRateLabel}");
+            return 0;
+        }
+        case "communities":
+        {
+            var document = await new CommunityStore(state.DirectoryPath).LoadAsync(token);
+            Print(document, string.Join(Environment.NewLine, document.Communities.Select(c => $"{c.Id}\t{c.Name}\t{c.ListingKind}")));
+            return 0;
+        }
+        case "announcements":
+        {
+            var document = await new CommunityStore(state.DirectoryPath).LoadAsync(token);
+            var cache = await new AnnouncementStore(state.DirectoryPath).ReadAsync(document.ActiveCommunityId, token);
+            var items = AnnouncementFeed.Visible(cache?.Items ?? [], DateTimeOffset.UtcNow, document.ActiveCommunityId);
+            Print(new { cache?.FetchedAt, items }, items.Count == 0 ? "No cached announcements." : $"{items.Count} announcement(s).");
+            return 0;
+        }
+        case "events":
+        {
+            var document = await new CommunityStore(state.DirectoryPath).LoadAsync(token);
+            var items = CommunityEvents.Upcoming(await new CommunityEventStore(state.DirectoryPath).LoadAsync(token), DateTimeOffset.UtcNow, document.ActiveCommunityId);
+            Print(items.Select(e => new { e.Id, e.Name, When = CommunityEvents.Display(e), e.Category }),
+                items.Count == 0 ? "No upcoming events." : string.Join(Environment.NewLine, items.Select(e => $"{CommunityEvents.Display(e)}\t{e.Name}")));
             return 0;
         }
         case "activity":

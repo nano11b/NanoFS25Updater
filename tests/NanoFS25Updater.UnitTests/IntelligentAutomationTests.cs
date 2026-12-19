@@ -273,7 +273,7 @@ public sealed class IntelligentAutomationTests
     public void SchemaThreeNormalizeKeepsAutomationDefaultsOff()
     {
         var settings = AppState.Normalize(new AppSettings { SchemaVersion = 2, AutoSync = false });
-        Assert.Equal(3, settings.SchemaVersion);
+        Assert.Equal(4, settings.SchemaVersion);
         Assert.False(settings.AutomationPermissions.AllowFileChanges);
         Assert.False(settings.NotificationPreferences.DiscordEnabled);
         Assert.Equal(LaunchModes.LaunchGame, settings.LaunchMode);
@@ -290,7 +290,7 @@ public sealed class IntelligentAutomationTests
             await File.WriteAllTextAsync(path, """{"schemaVersion":2,"theme":"Dark","autoCheck":true}""");
             var state = new AppState(dir);
             var loaded = await state.LoadAsync();
-            Assert.Equal(3, loaded.SchemaVersion);
+            Assert.Equal(4, loaded.SchemaVersion);
             Assert.True(File.Exists(path + ".schema2.bak"));
             Assert.Equal("Dark", loaded.Theme);
         }

@@ -35,8 +35,12 @@ public partial class MainWindow : Window
         {
             if (args.OriginalSource is PasswordBox box)
             {
-                _vm.EnteredCode = box.Password;
-                _vm.NoteFeedCodeEdited();
+                if (box.Name == "DiscordWebhookBox") _vm.EnteredWebhook = box.Password;
+                else
+                {
+                    _vm.EnteredCode = box.Password;
+                    _vm.NoteFeedCodeEdited();
+                }
             }
         }));
     }

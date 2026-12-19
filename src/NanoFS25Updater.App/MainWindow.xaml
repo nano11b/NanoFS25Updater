@@ -145,6 +145,9 @@
                         <DataTrigger Binding="{Binding Page}" Value="Mod Manager"><Setter Property="ContentTemplate" Value="{StaticResource ModsPage}"/></DataTrigger>
                         <DataTrigger Binding="{Binding Page}" Value="Mod Library"><Setter Property="ContentTemplate" Value="{StaticResource ModLibraryPage}"/></DataTrigger>
                         <DataTrigger Binding="{Binding Page}" Value="Downloads"><Setter Property="ContentTemplate" Value="{StaticResource DownloadsPage}"/></DataTrigger>
+                        <DataTrigger Binding="{Binding Page}" Value="Community Hub"><Setter Property="ContentTemplate" Value="{StaticResource CommunityHubPage}"/></DataTrigger>
+                        <DataTrigger Binding="{Binding Page}" Value="Announcements"><Setter Property="ContentTemplate" Value="{StaticResource AnnouncementsPage}"/></DataTrigger>
+                        <DataTrigger Binding="{Binding Page}" Value="Events"><Setter Property="ContentTemplate" Value="{StaticResource EventsPage}"/></DataTrigger>
                         <DataTrigger Binding="{Binding Page}" Value="Automation"><Setter Property="ContentTemplate" Value="{StaticResource AutomationPage}"/></DataTrigger>
                         <DataTrigger Binding="{Binding Page}" Value="Scheduler"><Setter Property="ContentTemplate" Value="{StaticResource SchedulerPage}"/></DataTrigger>
                         <DataTrigger Binding="{Binding Page}" Value="Backups"><Setter Property="ContentTemplate" Value="{StaticResource BackupsPage}"/></DataTrigger>
