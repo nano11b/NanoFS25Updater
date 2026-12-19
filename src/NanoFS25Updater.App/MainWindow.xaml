@@ -156,6 +156,12 @@
                         <DataTrigger Binding="{Binding Page}" Value="Activity"><Setter Property="ContentTemplate" Value="{StaticResource ActivityPage}"/></DataTrigger>
                         <DataTrigger Binding="{Binding Page}" Value="Statistics"><Setter Property="ContentTemplate" Value="{StaticResource StatisticsPage}"/></DataTrigger>
                         <DataTrigger Binding="{Binding Page}" Value="Settings"><Setter Property="ContentTemplate" Value="{StaticResource SettingsPage}"/></DataTrigger>
+                        <DataTrigger Binding="{Binding Page}" Value="Game Launcher"><Setter Property="ContentTemplate" Value="{StaticResource GameLauncherPage}"/></DataTrigger>
+                        <DataTrigger Binding="{Binding Page}" Value="Server Comparison"><Setter Property="ContentTemplate" Value="{StaticResource ServerComparisonPage}"/></DataTrigger>
+                        <DataTrigger Binding="{Binding Page}" Value="Compatibility"><Setter Property="ContentTemplate" Value="{StaticResource CompatibilityPage}"/></DataTrigger>
+                        <DataTrigger Binding="{Binding Page}" Value="Game Log Analyzer"><Setter Property="ContentTemplate" Value="{StaticResource GameLogAnalyzerPage}"/></DataTrigger>
+                        <DataTrigger Binding="{Binding Page}" Value="Mod Inspector"><Setter Property="ContentTemplate" Value="{StaticResource ModInspectorPage}"/></DataTrigger>
+                        <DataTrigger Binding="{Binding Page}" Value="Recovery Center"><Setter Property="ContentTemplate" Value="{StaticResource RecoveryCenterPage}"/></DataTrigger>
                         <DataTrigger Binding="{Binding Page}" Value="Help and Support"><Setter Property="ContentTemplate" Value="{StaticResource HelpPage}"/></DataTrigger>
                         <DataTrigger Binding="{Binding Page}" Value="About"><Setter Property="ContentTemplate" Value="{StaticResource AboutPage}"/></DataTrigger>
                         <DataTrigger Binding="{Binding Page}" Value="Setup"><Setter Property="ContentTemplate" Value="{StaticResource SetupPage}"/></DataTrigger>

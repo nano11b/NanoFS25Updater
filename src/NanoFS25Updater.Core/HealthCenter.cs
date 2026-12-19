@@ -48,7 +48,11 @@ public sealed record HealthSnapshot(
     int RecentCriticalErrors,
     bool BackgroundHealthy,
     string? SettingsError,
-    string? ModsError);
+    string? ModsError,
+    bool SafeModeActive = false,
+    string? IntegrationStatus = null,
+    bool CommunityConfigured = false,
+    bool DiscordCredentialPresent = false);
 
 public sealed record HealthReport(
     string Overall,
@@ -75,7 +79,10 @@ public static class HealthCenter
             Disk(snapshot),
             Updates(snapshot),
             Errors(snapshot),
-            Background(snapshot)
+            Background(snapshot),
+            Integrations(snapshot),
+            Credentials(snapshot),
+            SafeModeFinding(snapshot)
         };
         return new(HealthStatuses.Worst(findings.Select(f => f.Status)), findings);
     }
@@ -226,6 +233,43 @@ public static class HealthCenter
                 "Open Activity and export diagnostics if the error repeats.", null)
             : new("errors", "Recent critical errors", HealthStatuses.Healthy, "No recent critical errors were recorded.",
                 "The activity log has no current error burst.", "No action needed.", null);
+
+    private static HealthFinding Integrations(HealthSnapshot s)
+    {
+        if (s.SafeModeActive)
+            return new("integrations", "Optional integrations", HealthStatuses.Warning,
+                "Safe mode is temporarily isolating optional integrations.",
+                "The current process was started with --safe-mode or NANOFS25_SAFE_MODE.",
+                "Restart without safe mode after troubleshooting. Settings and mods are unchanged.", null);
+        if (string.IsNullOrWhiteSpace(s.IntegrationStatus))
+            return new("integrations", "Optional integrations", HealthStatuses.Unknown,
+                "Community and Discord availability has not been confirmed in this session.",
+                "Those services are optional and were not checked yet.",
+                "Open Community Hub if you use those features. Synchronization does not require them.", null);
+        return new("integrations", "Optional integrations", HealthStatuses.Healthy,
+            s.IntegrationStatus, "The last optional-integration check completed without blocking startup.",
+            "No action needed.", null);
+    }
+
+    private static HealthFinding Credentials(HealthSnapshot s) =>
+        s.DiscordCredentialPresent
+            ? new("credentials", "Stored integration credentials", HealthStatuses.Healthy,
+                "A Discord webhook credential is stored with Windows protection.",
+                "The credential file is present. The URL is not displayed.",
+                "Disable or remove the webhook from Privacy and Integrations if you no longer need it.", null)
+            : new("credentials", "Stored integration credentials", HealthStatuses.Healthy,
+                "No Discord webhook credential is stored.",
+                "Webhooks stay off until you save one.",
+                "No action needed.", null);
+
+    private static HealthFinding SafeModeFinding(HealthSnapshot s) =>
+        s.SafeModeActive
+            ? new("safemode", "Safe mode", HealthStatuses.Warning,
+                "Optional integrations, holiday lights, and background automation are temporarily disabled.",
+                "Safe mode is active for this process only.",
+                "Diagnostics remain available. Restart normally when troubleshooting is finished.", null)
+            : new("safemode", "Safe mode", HealthStatuses.Healthy, "Safe mode is off.",
+                "The application started with the saved optional features.", "No action needed.", null);
 
     private static HealthFinding Background(HealthSnapshot s) =>
         s.BackgroundHealthy

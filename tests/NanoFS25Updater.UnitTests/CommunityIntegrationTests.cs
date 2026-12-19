@@ -182,7 +182,7 @@ public sealed class CommunityIntegrationTests
             var path = Path.Combine(dir, "settings.json");
             await File.WriteAllTextAsync(path, """{"schemaVersion":3,"theme":"Light","autoCheck":true}""");
             var loaded = await new AppState(dir).LoadAsync();
-            Assert.Equal(4, loaded.SchemaVersion);
+            Assert.Equal(5, loaded.SchemaVersion);
             Assert.Equal("Light", loaded.Theme);
             Assert.Equal("impulse101", loaded.ActiveCommunityId);
             Assert.False(loaded.Discord.RichPresenceEnabled);

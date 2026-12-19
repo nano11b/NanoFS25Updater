@@ -726,6 +726,11 @@ public sealed partial class MainViewModel
         _nextPresence = now.AddSeconds(15);
         try
         {
+            if (!SafeMode.AllowsDiscord(_safeMode))
+            {
+                DiscordPresenceStatus = "Discord Rich Presence is paused while safe mode is active.";
+                return;
+            }
             var community = Communities.FirstOrDefault(c => c.Id.Equals(SelectedCommunityId, StringComparison.OrdinalIgnoreCase));
             var activity = DiscordPresence.Compose(
                 _settings.Discord,

@@ -21,5 +21,5 @@ Installed game versions are read from the PE version resource of the detected ex
 
 Xbox installs are recognized under `XboxGames`. Microsoft Store installs are recognized under `WindowsApps` or `ModifiableWindowsApps` when those folders are readable. The updater does not download game binaries or apply platform updates.
 
-Community profiles, announcement caches, events, and optional Discord settings are stored beside the existing JSON app-data files. `ICommunityAnnouncementProvider`, `ICommunityEventProvider`, `ICommunityDirectoryProvider`, and `INotificationDeliveryProvider` keep external integrations outside the synchronization engine. Failures in those providers do not block startup or mod installation.
+Community profiles, announcement caches, events, and optional Discord settings are stored beside the existing JSON app-data files. 2.0.0 adds Core services for descriptor inspection, compatibility findings, game-log analysis, server comparison, recovery aggregation, reference-aware storage preview, and process-local safe mode. `ICommunityAnnouncementProvider`, `ICommunityEventProvider`, `ICommunityDirectoryProvider`, and `INotificationDeliveryProvider` keep external integrations outside the synchronization engine. Failures in those providers do not block startup or mod installation.
 

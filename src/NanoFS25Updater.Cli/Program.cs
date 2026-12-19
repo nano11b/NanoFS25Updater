@@ -5,7 +5,7 @@ using NanoFS25Updater.Infrastructure;
 
 string usage = $"""
     Nano's FS25 Updater {ApplicationUpdates.CurrentVersion}
-    nanofs25updater detect|status|check|sync|verify|launch|diagnostics|server|live-check|profiles|readiness|health|jobs|cache-stats|activity|communities|announcements|events
+    nanofs25updater detect|status|check|sync|verify|launch|diagnostics|server|live-check|profiles|readiness|health|jobs|cache-stats|activity|communities|announcements|events|inspect|logs|compare|recovery|compatibility
       --profile FILE.json          Load a non-secret server profile
       --game-profile DIRECTORY    Select an FS25 user-data directory or gameSettings.xml
       --mods-directory DIRECTORY  Use this explicit local mods folder
@@ -18,6 +18,11 @@ string usage = $"""
       --authorize-sync            Required with automation or scheduled sync from the CLI
       --output FILE               Diagnostic archive or sanitized activity report destination
       --sample NAME.zip           Live check of one public ZIP up to 1 MiB
+      --safe-mode                 Accepted for compatibility; CLI work already skips Discord and holiday lights
+      --archive FILE.zip          Local archive for inspect
+      --log FILE                  FS25 log file for logs
+      --left NAME                 Left profile name or id for compare
+      --right NAME                Right profile name or id for compare
     Exit codes: 0 success/ready, 1 error, 2 not ready or offline, 64 usage, 130 cancelled.
     """;
 if (args.Length == 0 || args[0] is "--help" or "-h" or "help")
@@ -131,6 +136,72 @@ try
             var items = AnnouncementFeed.Visible(cache?.Items ?? [], DateTimeOffset.UtcNow, document.ActiveCommunityId);
             Print(new { cache?.FetchedAt, items }, items.Count == 0 ? "No cached announcements." : $"{items.Count} announcement(s).");
             return 0;
+        }
+        case "inspect":
+        {
+            var archive = flags.GetValueOrDefault("--archive") ?? throw new ArgumentException("inspect requires --archive FILE.zip.");
+            var inspection = await ModInspector.InspectAsync(Path.GetFullPath(archive), token);
+            Print(inspection, $"{inspection.FileName} · {inspection.Descriptor.Title ?? "untitled"} · {inspection.Descriptor.Version ?? "unknown"}");
+            return inspection.Descriptor.Valid ? 0 : 2;
+        }
+        case "logs":
+        {
+            var logPath = flags.GetValueOrDefault("--log");
+            if (string.IsNullOrWhiteSpace(logPath))
+            {
+                RequireProfile(profile);
+                logPath = GameLogAnalyzer.LocateNewest(profile.Directory)?.FullName
+                    ?? throw new UpdaterException("No FS25 log was found. Pass --log FILE.");
+            }
+            var report = await GameLogAnalyzer.AnalyzeFileAsync(Path.GetFullPath(logPath), token);
+            if (flags.GetValueOrDefault("--output") is { } output)
+                await File.WriteAllTextAsync(Path.GetFullPath(output), GameLogAnalyzer.ExportRedacted(report), token);
+            Print(new { report.Path, report.LineCount, report.Summary, Findings = report.Entries.Count, report.Groups },
+                report.Summary);
+            return report.Entries.Any(e => e.Severity == "Error") ? 2 : 0;
+        }
+        case "compare":
+        {
+            var serverProfiles = settings.Profiles ?? [settings.Server];
+            ServerProfile Find(string? key) =>
+                serverProfiles.FirstOrDefault(p => p.Id.Equals(key, StringComparison.OrdinalIgnoreCase)
+                    || (p.DisplayName ?? "").Equals(key, StringComparison.OrdinalIgnoreCase))
+                ?? throw new ArgumentException("compare needs --left and --right profile names or ids.");
+            var left = Find(flags.GetValueOrDefault("--left"));
+            var right = Find(flags.GetValueOrDefault("--right"));
+            var comparison = ServerComparison.Compare(
+                await ManifestStore.ReadAsync(state.DirectoryPath, left, token),
+                await ManifestStore.ReadAsync(state.DirectoryPath, right, token),
+                left.DisplayName ?? left.Id, right.DisplayName ?? right.Id);
+            Print(comparison, comparison.Summary);
+            return 0;
+        }
+        case "recovery":
+        {
+            bool pending = false;
+            IReadOnlyList<BackupRecord> backups = [];
+            if (profile is { Error: null, ModsDirectory: not null })
+            {
+                var sync = updater.Sync(settings, profile.ModsDirectory, installations.FirstOrDefault(), profile);
+                pending = File.Exists(sync.Paths.Transaction);
+                backups = await sync.BackupsAsync(token);
+            }
+            var recovery = RecoveryCenter.Build(pending, backups,
+                Directory.EnumerateFiles(state.DirectoryPath, "settings.json.schema*.bak").Any(), 0);
+            Print(recovery, recovery.Summary);
+            return pending ? 2 : 0;
+        }
+        case "compatibility":
+        {
+            RequireProfile(profile);
+            var local = await new ModInventory().ScanAsync(profile.ModsDirectory!, Path.Combine(state.DirectoryPath, "cli-inventory.json"), token);
+            var descriptors = new List<ModDescriptorInfo>();
+            foreach (var mod in local)
+                descriptors.Add(await ModDescriptor.ReadAsync(Path.Combine(profile.ModsDirectory!, mod.FileName), mod.FileName, token));
+            var comparisons = local.Select(m => new ModComparison(null, m, m.Fault ?? ModStatus.Personal)).ToArray();
+            var report = CompatibilityAnalyzer.Analyze(comparisons, descriptors, installations.FirstOrDefault()?.Version, null);
+            Print(report, report.Summary);
+            return report.VerifiedCount > 0 ? 2 : 0;
         }
         case "events":
         {
@@ -312,10 +383,11 @@ static Dictionary<string, string?> ParseOptions(IEnumerable<string> input)
         switch (name)
         {
             case "--profile": case "--game-profile": case "--mods-directory": case "--output": case "--sample":
+            case "--archive": case "--log": case "--left": case "--right":
                 if (!args.MoveNext() || args.Current.StartsWith("--")) throw new ArgumentException("A command option is missing its value.");
                 value = args.Current;
                 break;
-            case "--dry-run": case "--json": case "--verbose": case "--non-interactive": case "--no-backup": case "--allow-unverified": case "--authorize-sync":
+            case "--dry-run": case "--json": case "--verbose": case "--non-interactive": case "--no-backup": case "--allow-unverified": case "--authorize-sync": case "--safe-mode":
                 break;
             default:
                 throw new ArgumentException("Unknown command option.");
