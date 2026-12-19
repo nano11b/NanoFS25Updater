@@ -99,6 +99,9 @@ public sealed partial class MainViewModel : ObservableObject
         new("Mod Manager", "\uE8A9", "Mods"),
         new("Mod Library", "\uE8CE", "Mods"),
         new("Downloads", "\uE896", "Mods"),
+        new("Community Hub", "\uE716", "Community"),
+        new("Announcements", "\uE789", "Community"),
+        new("Events", "\uE787", "Community"),
         new("Automation", "\uE945", "Automation"),
         new("Scheduler", "\uE787", "Automation"),
         new("Notifications", "\uEA8F", "Automation"),
@@ -117,6 +120,10 @@ public sealed partial class MainViewModel : ObservableObject
             new("Server", "\uE968", "Overview"), new("Health Center", "\uE95E", "Overview")
         ]),
         new("Mods", [new("Mod Manager", "\uE8A9", "Mods"), new("Mod Library", "\uE8CE", "Mods"), new("Downloads", "\uE896", "Mods")]),
+        new("Community", [
+            new("Community Hub", "\uE716", "Community"), new("Announcements", "\uE789", "Community"),
+            new("Events", "\uE787", "Community")
+        ]),
         new("Automation", [
             new("Automation", "\uE945", "Automation"), new("Scheduler", "\uE787", "Automation"),
             new("Notifications", "\uEA8F", "Automation")
@@ -139,8 +146,8 @@ public sealed partial class MainViewModel : ObservableObject
     public string[] SettingsCategories { get; } =
     [
         "General", "Appearance", "Farming Simulator 25", "Server Profiles", "Downloads",
-        "Synchronization", "Backups and Storage", "Notifications", "Application Updates",
-        "Advanced", "Diagnostics"
+        "Synchronization", "Backups and Storage", "Notifications", "Privacy and Integrations",
+        "Application Updates", "Advanced", "Diagnostics"
     ];
     public string[] ActivityFilters { get; } = ["All events", "Errors", "Warnings", "Info"];
     public ICollectionView Mods { get; }
@@ -284,6 +291,7 @@ public sealed partial class MainViewModel : ObservableObject
             await RefreshAutomationAsync();
             await RefreshSchedulerAsync();
             await RefreshHealthAsync();
+            await LoadCommunityAsync();
             _previous = await ReadPreviousManifestAsync();
             if (!_settings.SetupComplete) { Navigate("Setup"); Message = "Follow setup to locate FS25 and connect to your server."; }
             else if (_settings.AutoCheck && HasFeedAccess()) await CheckAsync();
@@ -319,6 +327,7 @@ public sealed partial class MainViewModel : ObservableObject
         _timer.Stop();
         _work?.Cancel();
         _jobs.CancelAll("Application shutting down.");
+        DiscordPresenceClient.Dispose();
     }
 
     [RelayCommand] private void Navigate(string? next)
@@ -340,6 +349,9 @@ public sealed partial class MainViewModel : ObservableObject
         if (next == "Scheduler") _ = RefreshSchedulerAsync();
         if (next == "Statistics") _ = RefreshAnalyticsAsync();
         if (next == "Server") _ = RefreshIntelligentPlanAsync();
+        if (next == "Community Hub") { RefreshDirectory(); RefreshMultiplayerPrep(); }
+        if (next == "Announcements") _ = RefreshAnnouncementsAsync(false);
+        if (next == "Events") _ = RefreshEventsAsync();
     }
 
     [RelayCommand] private void ShowMods(string? filter)
@@ -383,6 +395,7 @@ public sealed partial class MainViewModel : ObservableObject
     public bool ShowSettingsDownloads => SettingsCategory is "Downloads";
     public bool ShowSettingsSync => SettingsCategory is "Synchronization";
     public bool ShowSettingsNotifications => SettingsCategory is "Notifications";
+    public bool ShowSettingsPrivacy => SettingsCategory is "Privacy and Integrations";
     public bool ShowSettingsUpdates => SettingsCategory is "Application Updates";
     public bool ShowSettingsAdvanced => SettingsCategory is "Advanced";
     public bool ShowSettingsDiagnostics => SettingsCategory is "Diagnostics";
@@ -480,6 +493,8 @@ public sealed partial class MainViewModel : ObservableObject
         LastCheck = snapshot.CheckedAt.LocalDateTime.ToString("g");
         RefreshFreshness(snapshot.CheckedAt, offline: false);
         NoteConnectionHistory($"Connected · {snapshot.Name} · {LastCheck}");
+        RefreshMultiplayerPrep();
+        _ = UpdatePresenceAsync();
         _ = RecordServerObservationAsync(snapshot, online: true, note: "live check");
         if (double.TryParse(snapshot.DayTime, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture,
             out var time) && time is >= 0 and < 86_400_000) InGameTime = TimeSpan.FromMilliseconds(time).ToString(@"hh\:mm");
@@ -637,6 +652,7 @@ public sealed partial class MainViewModel : ObservableObject
     {
         SetReadiness();
         RefreshHolidayLights();
+        _ = UpdatePresenceAsync();
         bool gameRunning = GameDiscovery.IsRunning();
         if (_wasGameRunning && !gameRunning) _ = RunAutomationTriggerAsync(AutomationTriggers.GameClosed);
         _wasGameRunning = gameRunning;
@@ -790,6 +806,7 @@ public sealed partial class MainViewModel : ObservableObject
         OnPropertyChanged(nameof(ShowSettingsDownloads));
         OnPropertyChanged(nameof(ShowSettingsSync));
         OnPropertyChanged(nameof(ShowSettingsNotifications));
+        OnPropertyChanged(nameof(ShowSettingsPrivacy));
         OnPropertyChanged(nameof(ShowSettingsUpdates));
         OnPropertyChanged(nameof(ShowSettingsAdvanced));
         OnPropertyChanged(nameof(ShowSettingsDiagnostics));
@@ -921,6 +938,7 @@ public sealed partial class MainViewModel : ObservableObject
         ShowBanner(title, text, kind);
         _ = PersistNotificationAsync(title, text, kind);
         if (_settings.Notifications) Notify?.Invoke(title, text);
+        _ = PublishDiscordAsync(title, text, NotificationPolicy.CategoryFor(title, kind));
     }
 
     private async Task PersistNotificationAsync(string title, string text, string kind)

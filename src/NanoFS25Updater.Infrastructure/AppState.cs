@@ -48,6 +48,9 @@ public sealed record AppSettings
     public bool IntegrityMonitorEnabled { get; init; }
     public int CacheRetentionDays { get; init; }
     public bool AdaptivePolling { get; init; } = true;
+    /// <summary>Active community profile id. Community records themselves live under app-data/community.</summary>
+    public string ActiveCommunityId { get; init; } = "impulse101";
+    public DiscordIntegrationSettings Discord { get; init; } = new();
 }
 
 public sealed class AppState
@@ -86,8 +89,8 @@ public sealed class AppState
         }
     }
 
-    /// <summary>1 = multi-profile; 2 = favorites/groups; 3 = automation, health, and notification preferences.</summary>
-    public const int CurrentSchemaVersion = 3;
+    /// <summary>1 = multi-profile; 2 = favorites/groups; 3 = automation, health, and notification preferences; 4 = community and optional Discord.</summary>
+    public const int CurrentSchemaVersion = 4;
 
     private void BackupSettingsForMigration(int fromVersion)
     {
@@ -154,7 +157,9 @@ public sealed class AppState
             NotificationPreferences = NotificationPreferences.Normalize(settings.NotificationPreferences),
             ConfigurationPreset = ConfigurationPresets.Normalize(settings.ConfigurationPreset),
             LaunchMode = LaunchModes.Normalize(settings.LaunchMode),
-            CacheRetentionDays = Clamp(settings.CacheRetentionDays, 0, 3650, 0)
+            CacheRetentionDays = Clamp(settings.CacheRetentionDays, 0, 3650, 0),
+            ActiveCommunityId = string.IsNullOrWhiteSpace(settings.ActiveCommunityId) ? "impulse101" : CommunityProfiles.SanitizeId(settings.ActiveCommunityId),
+            Discord = DiscordIntegrationSettings.Normalize(settings.Discord)
         };
     }
 
@@ -376,5 +381,9 @@ public sealed class UpdaterServices(AppState state, ServerHttp http, TransferCli
     public static ServiceProvider Build(string? directory = null) => new ServiceCollection()
         .AddSingleton(new AppState(directory)).AddSingleton(_ => ServerHttp.Create()).AddSingleton<ServerHttp>()
         .AddSingleton<TransferClient>().AddSingleton<GameDiscovery>().AddSingleton<ModInventory>()
-        .AddSingleton<ActivityLog>().AddSingleton<UpdaterServices>().AddSingleton<ApplicationUpdates>().BuildServiceProvider();
+        .AddSingleton<ActivityLog>().AddSingleton<UpdaterServices>().AddSingleton<ApplicationUpdates>()
+        .AddSingleton(sp => new CommunityHttp(sp.GetRequiredService<ServerHttp>()))
+        .AddSingleton<DiscordWebhookClient>().AddSingleton<DiscordPresenceClient>()
+        .AddSingleton(sp => new DiscordCredentialStore(sp.GetRequiredService<AppState>()))
+        .BuildServiceProvider();
 }

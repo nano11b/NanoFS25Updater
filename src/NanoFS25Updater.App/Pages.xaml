@@ -3,6 +3,18 @@
     <local:NonEmptyVisibilityConverter x:Key="NonEmpty"/>
     <DataTemplate x:Key="DashboardPage"><ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"><StackPanel Margin="24,20,24,25">
     <TextBlock Text="Server status, readiness, and synchronization at a glance." Style="{StaticResource PageDescription}" Margin="0,0,0,12"/>
+    <Border Style="{StaticResource Card}" Margin="0,0,0,12" Padding="14,12">
+      <DockPanel>
+        <WrapPanel DockPanel.Dock="Right">
+          <Button Content="Community Hub" Command="{Binding NavigateCommand}" CommandParameter="Community Hub" Margin="0,0,8,0" Style="{StaticResource Secondary}"/>
+          <Button Content="Announcements" Command="{Binding NavigateCommand}" CommandParameter="Announcements" Style="{StaticResource Secondary}"/>
+        </WrapPanel>
+        <StackPanel>
+          <TextBlock Text="{Binding CommunityName}" FontWeight="SemiBold"/>
+          <TextBlock Text="{Binding CommunityStatus}" Style="{StaticResource Subtle}" TextWrapping="Wrap" Margin="0,3,0,0"/>
+        </StackPanel>
+      </DockPanel>
+    </Border>
     <Border CornerRadius="14" ClipToBounds="True" MinHeight="171">
     <Border.Background><ImageBrush ImageSource="/Assets/fallback.jpg" Stretch="UniformToFill" AlignmentY="Center"/></Border.Background>
     <StackPanel Margin="23,18,19,13">
@@ -902,6 +914,41 @@
     <CheckBox Content="Background integrity monitoring" IsChecked="{Binding IntegrityMonitorEnabled}" Margin="0,8,0,0" ToolTip="Optional. Unexpected archive changes notify you; personal files are not replaced automatically."/>
   </StackPanel></Border>
 
+  <Border Style="{StaticResource Card}" Margin="0,0,0,12" Padding="16,14" Visibility="{Binding ShowSettingsPrivacy, Converter={StaticResource Visible}}"><StackPanel>
+    <TextBlock Text="Privacy and Integrations" Style="{StaticResource Section}" Margin="0,0,0,8"/>
+    <TextBlock Text="{Binding PrivacySummary}" Style="{StaticResource Subtle}" TextWrapping="Wrap" Margin="0,0,0,10"/>
+    <TextBlock Text="Discord Rich Presence and webhooks stay off until you enable them. No Discord bot or account login is required." Style="{StaticResource Subtle}" TextWrapping="Wrap" Margin="0,0,0,8"/>
+    <CheckBox Content="Enable Discord Rich Presence" IsChecked="{Binding DiscordRichPresenceEnabled}" Margin="0,0,0,8"/>
+    <TextBlock Text="Discord application ID" Style="{StaticResource Subtle}" Margin="0,0,0,4"/>
+    <TextBox Style="{StaticResource SettingsInput}" Text="{Binding DiscordApplicationId, UpdateSourceTrigger=PropertyChanged}" Width="260" HorizontalAlignment="Left" MaxLength="22" AutomationProperties.Name="Discord application ID"/>
+    <WrapPanel Margin="0,8,0,8">
+      <CheckBox Content="Share selected server" IsChecked="{Binding DiscordShareServer}" Margin="0,0,12,8"/>
+      <CheckBox Content="Share synchronization status" IsChecked="{Binding DiscordShareSync}" Margin="0,0,12,8"/>
+      <CheckBox Content="Share community name" IsChecked="{Binding DiscordShareCommunity}" Margin="0,0,12,8"/>
+      <CheckBox Content="Share current map" IsChecked="{Binding DiscordShareMap}" Margin="0,0,12,8"/>
+    </WrapPanel>
+    <TextBlock Text="{Binding DiscordPresenceStatus}" Style="{StaticResource Subtle}" Margin="0,0,0,10"/>
+    <CheckBox Content="Enable Discord webhook notifications" IsChecked="{Binding DiscordWebhookEnabled}" Margin="0,0,0,8"/>
+    <TextBlock Text="Webhook URL" Style="{StaticResource Subtle}" Margin="0,0,0,4"/>
+    <PasswordBox Name="DiscordWebhookBox" MaxLength="300" MaxWidth="520" MinHeight="33" HorizontalAlignment="Stretch" AutomationProperties.Name="Discord webhook URL"/>
+    <TextBlock Text="{Binding DiscordWebhookStatus}" Style="{StaticResource Subtle}" Margin="0,6,0,8"/>
+    <WrapPanel>
+      <CheckBox Content="Manifest changes" IsChecked="{Binding DiscordNotifyManifest}" Margin="0,0,12,8"/>
+      <CheckBox Content="New mods" IsChecked="{Binding DiscordNotifyMods}" Margin="0,0,12,8"/>
+      <CheckBox Content="Availability" IsChecked="{Binding DiscordNotifyAvailability}" Margin="0,0,12,8"/>
+      <CheckBox Content="Sync completed" IsChecked="{Binding DiscordNotifySyncCompleted}" Margin="0,0,12,8"/>
+      <CheckBox Content="Sync failed" IsChecked="{Binding DiscordNotifySyncFailed}" Margin="0,0,12,8"/>
+      <CheckBox Content="Announcements" IsChecked="{Binding DiscordNotifyAnnouncements}" Margin="0,0,12,8"/>
+      <CheckBox Content="Application updates" IsChecked="{Binding DiscordNotifyUpdates}" Margin="0,0,12,8"/>
+      <CheckBox Content="Maintenance" IsChecked="{Binding DiscordNotifyMaintenance}" Margin="0,0,12,8"/>
+    </WrapPanel>
+    <WrapPanel Margin="0,8,0,0">
+      <Button Content="Save integration settings" Command="{Binding SaveDiscordSettingsCommand}" Margin="0,0,8,7" Style="{StaticResource Primary}"/>
+      <Button Content="Test webhook" Command="{Binding TestDiscordWebhookCommand}" Margin="0,0,8,7" Style="{StaticResource Secondary}"/>
+      <Button Content="Remove webhook" Command="{Binding RemoveDiscordWebhookCommand}" Margin="0,0,8,7"/>
+    </WrapPanel>
+  </StackPanel></Border>
+
   <Border Style="{StaticResource Card}" Margin="0,0,0,12" Padding="16,14" Visibility="{Binding ShowSettingsUpdates, Converter={StaticResource Visible}}"><StackPanel>
     <TextBlock Text="Application Updates" Style="{StaticResource Section}" Margin="0,0,0,8"/>
     <TextBlock Text="Signed manifest HTTPS URL" Style="{StaticResource Subtle}" Margin="0,0,0,4"/>
@@ -1014,4 +1061,162 @@
        <Button Content="Launch game" Command="{Binding LaunchCommand}" Margin="0,0,8,7" Visibility="{Binding WizardLaunch}"/>
        <Button Content="Skip setup" Command="{Binding FinishWizardCommand}" Margin="0,0,8,7" />
       </WrapPanel></StackPanel></Border>
-</StackPanel></ScrollViewer></DataTemplate></ResourceDictionary>
+</StackPanel></ScrollViewer></DataTemplate>
+<DataTemplate x:Key="CommunityHubPage"><ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"><StackPanel Margin="24,20,24,25">
+  <TextBlock Text="Optional community profiles, associated servers, and shareable packages. Core synchronization works without a community." Style="{StaticResource PageDescription}" Margin="0,0,0,12"/>
+  <TextBlock Text="{Binding CommunityStatus}" Style="{StaticResource Subtle}" Margin="0,0,0,8"/>
+  <WrapPanel Margin="0,0,0,10">
+    <TextBox Style="{StaticResource SettingsInput}" Text="{Binding CommunitySearch, UpdateSourceTrigger=PropertyChanged}" Width="220" Margin="0,0,8,7" AutomationProperties.Name="Search communities"/>
+    <Button Content="Add community" Command="{Binding AddCommunityCommand}" Margin="0,0,8,7" Style="{StaticResource Secondary}"/>
+    <Button Content="Save community" Command="{Binding SaveCommunityCommand}" Margin="0,0,8,7" Style="{StaticResource Primary}"/>
+    <Button Content="Remove community" Command="{Binding RemoveCommunityCommand}" Margin="0,0,8,7"/>
+  </WrapPanel>
+  <ItemsControl ItemsSource="{Binding Communities}" Margin="0,0,0,12">
+    <ItemsControl.ItemTemplate><DataTemplate>
+      <Button Command="{Binding DataContext.SelectCommunityCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding Id}" Margin="0,0,8,7" Style="{StaticResource Secondary}" HorizontalAlignment="Left">
+        <StackPanel>
+          <TextBlock Text="{Binding Name}" FontWeight="SemiBold"/>
+          <TextBlock Text="{Binding ListingKind}" Style="{StaticResource Subtle}" FontSize="12"/>
+        </StackPanel>
+      </Button>
+    </DataTemplate></ItemsControl.ItemTemplate>
+  </ItemsControl>
+  <Border Style="{StaticResource Card}" Margin="0,0,0,12" Padding="16,14"><StackPanel>
+    <TextBlock Text="Community profile" Style="{StaticResource Section}" Margin="0,0,0,8"/>
+    <TextBlock Text="Name" Style="{StaticResource Subtle}"/><TextBox Style="{StaticResource SettingsInput}" Text="{Binding CommunityName, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,8"/>
+    <TextBlock Text="Description" Style="{StaticResource Subtle}"/><TextBox Style="{StaticResource SettingsInput}" Text="{Binding CommunityDescription, UpdateSourceTrigger=PropertyChanged}" TextWrapping="Wrap" AcceptsReturn="True" MinHeight="60" Margin="0,0,0,8"/>
+    <TextBlock Text="Website" Style="{StaticResource Subtle}"/><TextBox Style="{StaticResource SettingsInput}" Text="{Binding CommunityWebsite, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,8"/>
+    <TextBlock Text="Discord invitation" Style="{StaticResource Subtle}"/><TextBox Style="{StaticResource SettingsInput}" Text="{Binding CommunityDiscordInvite, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,8"/>
+    <TextBlock Text="Rules" Style="{StaticResource Subtle}"/><TextBox Style="{StaticResource SettingsInput}" Text="{Binding CommunityRules, UpdateSourceTrigger=PropertyChanged}" TextWrapping="Wrap" AcceptsReturn="True" MinHeight="48" Margin="0,0,0,8"/>
+    <TextBlock Text="Contact" Style="{StaticResource Subtle}"/><TextBox Style="{StaticResource SettingsInput}" Text="{Binding CommunityContact, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,8"/>
+    <TextBlock Text="Announcement feed URL" Style="{StaticResource Subtle}"/><TextBox Style="{StaticResource SettingsInput}" Text="{Binding CommunityAnnouncementFeed, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,8"/>
+    <TextBlock Text="Event feed URL" Style="{StaticResource Subtle}"/><TextBox Style="{StaticResource SettingsInput}" Text="{Binding CommunityEventFeed, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,8"/>
+    <TextBlock Text="Accent color (#RRGGBB)" Style="{StaticResource Subtle}"/><TextBox Style="{StaticResource SettingsInput}" Text="{Binding CommunityAccent, UpdateSourceTrigger=PropertyChanged}" Width="140" HorizontalAlignment="Left" Margin="0,0,0,8"/>
+    <CheckBox Content="Favorite community" IsChecked="{Binding CommunityFavorite}" Margin="0,0,0,8"/>
+    <TextBlock Text="{Binding CommunityServerSummary}" Style="{StaticResource Subtle}" TextWrapping="Wrap" Margin="0,0,0,8"/>
+    <WrapPanel>
+      <Button Content="Import logo" Command="{Binding ImportCommunityLogoCommand}" Margin="0,0,8,7" Style="{StaticResource Secondary}"/>
+      <Button Content="Open website" Command="{Binding OpenCommunityWebsiteCommand}" Margin="0,0,8,7" Style="{StaticResource Secondary}"/>
+      <Button Content="Open Discord invitation" Command="{Binding OpenCommunityDiscordCommand}" Margin="0,0,8,7" Style="{StaticResource Secondary}"/>
+      <Button Content="Open selected server" Command="{Binding NavigateCommand}" CommandParameter="Server" Margin="0,0,8,7"/>
+    </WrapPanel>
+  </StackPanel></Border>
+  <Border Style="{StaticResource Card}" Margin="0,0,0,12" Padding="16,14"><StackPanel>
+    <TextBlock Text="Impulse 101 and multiplayer preparation" Style="{StaticResource Section}" Margin="0,0,0,8"/>
+    <TextBlock Text="{Binding ImpulseStatusSummary}" TextWrapping="Wrap" Margin="0,0,0,8"/>
+    <TextBlock Text="{Binding MultiplayerPrepSummary}" Style="{StaticResource Subtle}" TextWrapping="Wrap" Margin="0,0,0,8"/>
+    <WrapPanel>
+      <Button Content="Prepare Server" Command="{Binding CheckCommand}" Margin="0,0,8,7" Style="{StaticResource Primary}"/>
+      <Button Content="Synchronize Mods" Command="{Binding SyncCommand}" Margin="0,0,8,7" Style="{StaticResource Secondary}"/>
+      <Button Content="Verify Compatibility" Command="{Binding NavigateCommand}" CommandParameter="Mod Manager" Margin="0,0,8,7"/>
+      <Button Content="Launch Farming Simulator 25" Command="{Binding PrepareLaunchCommand}" Margin="0,0,8,7" Style="{StaticResource Secondary}"/>
+    </WrapPanel>
+    <TextBlock Text="Mod change summary" Style="{StaticResource Subtle}" Margin="0,8,0,4"/>
+    <TextBox Text="{Binding ModChangeExport}" IsReadOnly="True" TextWrapping="Wrap" MinHeight="80" Margin="0,0,0,8"/>
+    <Button Content="Copy sanitized summary" Command="{Binding CopyModChangeSummaryCommand}" HorizontalAlignment="Left" Style="{StaticResource Secondary}"/>
+  </StackPanel></Border>
+  <Border Style="{StaticResource Card}" Margin="0,0,0,12" Padding="16,14"><StackPanel>
+    <TextBlock Text="Local server directory" Style="{StaticResource Section}" Margin="0,0,0,8"/>
+    <TextBlock Text="{Binding DirectoryStatus}" Style="{StaticResource Subtle}" TextWrapping="Wrap" Margin="0,0,0,8"/>
+    <WrapPanel Margin="0,0,0,8">
+      <TextBox Style="{StaticResource SettingsInput}" Text="{Binding DirectorySearch, UpdateSourceTrigger=PropertyChanged}" Width="220" Margin="0,0,8,7" AutomationProperties.Name="Search directory"/>
+      <Button Content="Search directory" Command="{Binding SearchDirectoryCommand}" Margin="0,0,8,7" Style="{StaticResource Secondary}"/>
+    </WrapPanel>
+    <ItemsControl ItemsSource="{Binding DirectoryEntries}">
+      <ItemsControl.ItemTemplate><DataTemplate>
+        <Border Style="{StaticResource Card}" Margin="0,0,0,8" Padding="10,8">
+          <StackPanel>
+            <TextBlock Text="{Binding ServerName}" FontWeight="SemiBold"/>
+            <TextBlock Text="{Binding CommunityName}" Style="{StaticResource Subtle}"/>
+            <TextBlock Text="{Binding ListingKind}" Style="{StaticResource Subtle}"/>
+          </StackPanel>
+        </Border>
+      </DataTemplate></ItemsControl.ItemTemplate>
+    </ItemsControl>
+  </StackPanel></Border>
+  <Border Style="{StaticResource Card}" Padding="16,14"><StackPanel>
+    <TextBlock Text="Shareable profiles" Style="{StaticResource Section}" Margin="0,0,0,8"/>
+    <TextBlock Text="{Binding SharePreview}" Style="{StaticResource Subtle}" TextWrapping="Wrap" Margin="0,0,0,8"/>
+    <WrapPanel>
+      <Button Content="Export server package" Command="{Binding ExportSharedServerCommand}" Margin="0,0,8,7" Style="{StaticResource Secondary}"/>
+      <Button Content="Export community package" Command="{Binding ExportSharedCommunityCommand}" Margin="0,0,8,7" Style="{StaticResource Secondary}"/>
+      <Button Content="Preview import" Command="{Binding PreviewSharedProfileCommand}" Margin="0,0,8,7"/>
+      <Button Content="Import previewed profile" Command="{Binding ApplySharedProfileCommand}" Margin="0,0,8,7" Style="{StaticResource Primary}"/>
+    </WrapPanel>
+  </StackPanel></Border>
+</StackPanel></ScrollViewer></DataTemplate>
+<DataTemplate x:Key="AnnouncementsPage"><DockPanel Margin="24,20,24,25">
+  <StackPanel DockPanel.Dock="Top">
+    <TextBlock Text="Community announcements from authorized feeds. Unavailable feeds stay empty." Style="{StaticResource PageDescription}" Margin="0,0,0,10"/>
+    <TextBlock Text="{Binding AnnouncementStatus}" Style="{StaticResource Subtle}" Margin="0,0,0,8"/>
+    <TextBlock Text="{Binding UnreadAnnouncementCount, StringFormat=Unread: {0}}" Style="{StaticResource Subtle}" Margin="0,0,0,8"/>
+    <WrapPanel Margin="0,0,0,10">
+      <ComboBox Width="200" ItemsSource="{Binding AnnouncementCategories}" SelectedItem="{Binding AnnouncementFilter}" Margin="0,0,8,7" AutomationProperties.Name="Announcement category"/>
+      <Button Content="Refresh feed" Command="{Binding RefreshAnnouncementsCommand}" Margin="0,0,8,7" Style="{StaticResource Secondary}"/>
+      <Button Content="Mark all read" Command="{Binding MarkAnnouncementsReadCommand}" Margin="0,0,8,7"/>
+    </WrapPanel>
+    <Border Style="{StaticResource EmptyState}" Visibility="{Binding AnnouncementsEmpty, Converter={StaticResource Visible}}">
+      <StackPanel>
+        <TextBlock Text="No announcements" Style="{StaticResource EmptyStateTitle}"/>
+        <TextBlock Text="Add an authorized JSON or RSS feed on the Community Hub. The updater does not invent community news." Style="{StaticResource Subtle}" Margin="0,4,0,0"/>
+      </StackPanel>
+    </Border>
+  </StackPanel>
+  <ItemsControl ItemsSource="{Binding Announcements}">
+    <ItemsControl.ItemTemplate><DataTemplate>
+      <Border Style="{StaticResource Card}" Margin="0,0,0,8" Padding="12,10">
+        <StackPanel>
+          <TextBlock Text="{Binding Title}" FontWeight="SemiBold"/>
+          <TextBlock Text="{Binding Body}" TextWrapping="Wrap" Margin="0,4,0,4"/>
+          <TextBlock Style="{StaticResource Subtle}" Text="{Binding Source}"/>
+          <TextBlock Style="{StaticResource Subtle}" Text="{Binding Category}"/>
+          <WrapPanel Margin="0,6,0,0">
+            <Button Content="Open link" Command="{Binding DataContext.OpenUrlCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding Url}" Margin="0,0,8,0" Style="{StaticResource Secondary}"/>
+            <Button Content="Pin" Command="{Binding DataContext.PinAnnouncementCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding Id}" Margin="0,0,8,0"/>
+            <Button Content="Dismiss" Command="{Binding DataContext.DismissAnnouncementCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding Id}"/>
+          </WrapPanel>
+        </StackPanel>
+      </Border>
+    </DataTemplate></ItemsControl.ItemTemplate>
+  </ItemsControl>
+</DockPanel></DataTemplate>
+<DataTemplate x:Key="EventsPage"><ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"><StackPanel Margin="24,20,24,25">
+  <TextBlock Text="Optional community events and local reminders. Attendance is never published." Style="{StaticResource PageDescription}" Margin="0,0,0,10"/>
+  <TextBlock Text="{Binding EventStatus}" Style="{StaticResource Subtle}" Margin="0,0,0,8"/>
+  <Border Style="{StaticResource Card}" Margin="0,0,0,12" Padding="16,14"><StackPanel>
+    <TextBlock Text="Add a local event" Style="{StaticResource Section}" Margin="0,0,0,8"/>
+    <TextBox Style="{StaticResource SettingsInput}" Text="{Binding EventName, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,8" AutomationProperties.Name="Event name"/>
+    <TextBox Style="{StaticResource SettingsInput}" Text="{Binding EventDescription, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,8" AutomationProperties.Name="Event description"/>
+    <WrapPanel>
+      <TextBox Style="{StaticResource SettingsInput}" Text="{Binding EventDate, UpdateSourceTrigger=PropertyChanged}" Width="140" Margin="0,0,8,8" AutomationProperties.Name="Event date"/>
+      <TextBox Style="{StaticResource SettingsInput}" Text="{Binding EventTime, UpdateSourceTrigger=PropertyChanged}" Width="90" Margin="0,0,8,8" AutomationProperties.Name="Event time"/>
+      <TextBox Style="{StaticResource SettingsInput}" Text="{Binding EventTimeZone, UpdateSourceTrigger=PropertyChanged}" Width="220" Margin="0,0,8,8" AutomationProperties.Name="Event time zone"/>
+    </WrapPanel>
+    <ComboBox ItemsSource="{Binding EventCategoryNames}" SelectedItem="{Binding EventCategory}" Width="240" HorizontalAlignment="Left" Margin="0,0,0,8"/>
+    <TextBox Style="{StaticResource SettingsInput}" Text="{Binding EventUrl, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,8" AutomationProperties.Name="Event link"/>
+    <CheckBox Content="Remind me locally before the event" IsChecked="{Binding EventReminderEnabled}" Margin="0,0,0,8"/>
+    <Button Content="Save event" Command="{Binding AddEventCommand}" HorizontalAlignment="Left" Style="{StaticResource Primary}"/>
+  </StackPanel></Border>
+  <Border Style="{StaticResource EmptyState}" Visibility="{Binding EventsEmpty, Converter={StaticResource Visible}}">
+    <StackPanel>
+      <TextBlock Text="No upcoming events" Style="{StaticResource EmptyStateTitle}"/>
+      <TextBlock Text="Add a local event or configure an authorized event feed on the Community Hub." Style="{StaticResource Subtle}" Margin="0,4,0,0"/>
+    </StackPanel>
+  </Border>
+  <ItemsControl ItemsSource="{Binding EventRows}">
+    <ItemsControl.ItemTemplate><DataTemplate>
+      <Border Style="{StaticResource Card}" Margin="0,0,0,8" Padding="12,10">
+        <DockPanel>
+          <Button DockPanel.Dock="Right" Content="Remove" Command="{Binding DataContext.RemoveEventCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding Id}"/>
+          <StackPanel>
+            <TextBlock Text="{Binding Name}" FontWeight="SemiBold"/>
+            <TextBlock Text="{Binding When}" Style="{StaticResource Subtle}"/>
+            <TextBlock Text="{Binding Category}" Style="{StaticResource Subtle}"/>
+            <TextBlock Text="{Binding Description}" TextWrapping="Wrap" Margin="0,4,0,0"/>
+          </StackPanel>
+        </DockPanel>
+      </Border>
+    </DataTemplate></ItemsControl.ItemTemplate>
+  </ItemsControl>
+</StackPanel></ScrollViewer></DataTemplate>
+</ResourceDictionary>

@@ -2,9 +2,9 @@
 
 | Project | Responsibility |
 | --- | --- |
-| Core | Models, path and ZIP validation, inventory and checksums, transport, synchronization, backups, recovery, automation, scheduling, health, planning, and local analytics |
+| Core | Models, path and ZIP validation, inventory and checksums, transport, synchronization, backups, recovery, automation, scheduling, health, planning, local analytics, and community profile/feed/share contracts |
 | ServerProviders | Dedicated-server provider interface implementation, GIANTS XML and public listing discovery |
-| Infrastructure | Windows game discovery and launch, profile editing, local state, credentials, activity and diagnostics, application-update client |
+| Infrastructure | Windows game discovery and launch, profile editing, local state, credentials, activity and diagnostics, application-update client, community stores, and optional Discord webhook/presence clients |
 | App | WPF, CommunityToolkit.Mvvm, setup, dashboard, management and tray |
 | CLI | Command-line access to the same services and synchronization engine |
 | UnitTests and IntegrationTests | Deterministic fixtures, HTTP fakes, Windows filesystem behavior |
@@ -20,4 +20,6 @@ Core has no game-UI or Windows registry dependency. Platform discovery and launc
 Installed game versions are read from the PE version resource of the detected executable. Mod versions are compared as dotted numeric segments, with missing trailing segments treated as zero. A matching published checksum marks an archive up to date. When the status feed cannot be reached, the last successful manifest can be shown for comparison. Installation still requires a fresh server response.
 
 Xbox installs are recognized under `XboxGames`. Microsoft Store installs are recognized under `WindowsApps` or `ModifiableWindowsApps` when those folders are readable. The updater does not download game binaries or apply platform updates.
+
+Community profiles, announcement caches, events, and optional Discord settings are stored beside the existing JSON app-data files. `ICommunityAnnouncementProvider`, `ICommunityEventProvider`, `ICommunityDirectoryProvider`, and `INotificationDeliveryProvider` keep external integrations outside the synchronization engine. Failures in those providers do not block startup or mod installation.
 

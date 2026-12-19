@@ -18,7 +18,7 @@ public sealed record NotificationPreferences
             QuietStartHour = prefs.QuietStartHour is >= 0 and <= 23 ? prefs.QuietStartHour : 22,
             QuietEndHour = prefs.QuietEndHour is >= 0 and <= 23 ? prefs.QuietEndHour : 7,
             MutedCategories = (prefs.MutedCategories ?? []).Where(c => !string.IsNullOrWhiteSpace(c)).Select(c => c.Trim()).Distinct(StringComparer.OrdinalIgnoreCase).ToList(),
-            DiscordEnabled = false // External providers stay off until a future authorized integration exists.
+            DiscordEnabled = prefs.DiscordEnabled
         };
     }
 }

@@ -84,6 +84,7 @@ public sealed partial class MainViewModel
         HolidayLights = _settings.HolidayLights;
         LoadAutomationSettings();
         LoadIntelligenceSettings();
+        LoadDiscordSettings();
         RefreshHolidayLights();
         CachePack = _settings.Download.CachePack;
         PreferIndividual = _settings.Server.PreferIndividual;
@@ -377,8 +378,12 @@ public sealed partial class MainViewModel
             LaunchMode = LaunchModes.Normalize(LaunchMode),
             IntegrityMonitorEnabled = IntegrityMonitorEnabled,
             CacheRetentionDays = Number(CacheRetentionDays, 0, 3650, "Cache retention days"),
-            NotificationPreferences = NotificationPreferences.Normalize(_settings.NotificationPreferences with { QuietHoursEnabled = QuietHoursEnabled })
+            NotificationPreferences = NotificationPreferences.Normalize(_settings.NotificationPreferences with { QuietHoursEnabled = QuietHoursEnabled, DiscordEnabled = DiscordWebhookEnabled }),
+            Discord = ReadDiscordSettings(),
+            ActiveCommunityId = string.IsNullOrWhiteSpace(SelectedCommunityId) ? _settings.ActiveCommunityId : SelectedCommunityId
         };
+        if (!string.IsNullOrWhiteSpace(EnteredWebhook)) DiscordCredentials.SaveWebhook(EnteredWebhook);
+        EnteredWebhook = null;
         if (server.CommunityFeed is null && EnteredCode is { Length: > 0 } code) _state.SaveCode(server, code);
         EnteredCode = null;
         await _state.SaveAsync(settings, token);

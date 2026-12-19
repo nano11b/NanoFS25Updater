@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.6.0
+
+- **Community Integration & Connectivity:** optional Community Hub with Impulse 101 as the featured default, local community profiles, announcements from authorized JSON/RSS feeds, a local event calendar, a local server directory, shareable `.nanofs25server` / `.nanofs25community` packages, multiplayer preparation summaries, and a Privacy and Integrations settings section.
+- Optional Discord invitation links, DPAPI-protected webhooks, and Rich Presence through the Discord desktop client. All Discord features stay off until enabled.
+- Settings schema 4 migration with a recoverable backup of the previous `settings.json`. CLI adds `communities`, `announcements`, and `events`.
+
 ## 1.5.0
 
 - **Intelligent automation and reliability:** rule-based automation with explicit file-change permissions, maintenance scheduler with single missed-job catch-up, Health Center and safe repairs, sync planner, adaptive download concurrency, integrity scan, launch preparation modes, Dashboard recommended actions, configuration presets, local statistics, schema 3 settings migration, and CLI inspection commands (`profiles`, `readiness`, `health`, `jobs`, `cache-stats`, `activity`).
