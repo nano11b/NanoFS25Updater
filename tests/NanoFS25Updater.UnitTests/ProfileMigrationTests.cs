@@ -13,7 +13,7 @@ public sealed class ProfileMigrationTests
         Assert.Equal("impulse101", settings.DefaultProfileId);
         Assert.NotNull(settings.Server.CommunityFeed);
         Assert.Contains(settings.Profiles!, p => p.Id == "impulse101");
-        Assert.Equal(2, settings.SchemaVersion);
+        Assert.Equal(AppState.CurrentSchemaVersion, settings.SchemaVersion);
     }
 
     [Fact]

@@ -39,6 +39,15 @@ public sealed record AppSettings
     public SyncScheduleOptions SyncSchedule { get; init; } = new();
     public DownloadOptions Download { get; init; } = new();
     public ReleaseSettings Release { get; init; } = new(ReleaseTrust.DefaultManifest);
+    /// <summary>Automation rules stored with settings. Runtime also mirrors them under app-data/automation.</summary>
+    public IReadOnlyList<AutomationRule>? AutomationRules { get; init; }
+    public AutomationPermissions AutomationPermissions { get; init; } = new();
+    public NotificationPreferences NotificationPreferences { get; init; } = new();
+    public string ConfigurationPreset { get; init; } = ConfigurationPresets.Custom;
+    public string LaunchMode { get; init; } = LaunchModes.LaunchGame;
+    public bool IntegrityMonitorEnabled { get; init; }
+    public int CacheRetentionDays { get; init; }
+    public bool AdaptivePolling { get; init; } = true;
 }
 
 public sealed class AppState
@@ -54,7 +63,17 @@ public sealed class AppState
 
     public async Task<AppSettings> LoadAsync(CancellationToken token = default)
     {
-        try { return Normalize(await JsonFile.ReadAsync<AppSettings>(SettingsPath, token) ?? new()); }
+        try
+        {
+            bool existed = File.Exists(SettingsPath);
+            var raw = await JsonFile.ReadAsync<AppSettings>(SettingsPath, token) ?? new();
+            if (existed && raw.SchemaVersion < CurrentSchemaVersion)
+                BackupSettingsForMigration(raw.SchemaVersion);
+            var normalized = Normalize(raw);
+            if (existed && raw.SchemaVersion < CurrentSchemaVersion)
+                await SaveAsync(normalized, token);
+            return normalized;
+        }
         catch (System.Text.Json.JsonException)
         {
             try
@@ -67,8 +86,19 @@ public sealed class AppState
         }
     }
 
-    /// <summary>1 = multi-profile documents; 2 = favorites/groups/default profile metadata.</summary>
-    public const int CurrentSchemaVersion = 2;
+    /// <summary>1 = multi-profile; 2 = favorites/groups; 3 = automation, health, and notification preferences.</summary>
+    public const int CurrentSchemaVersion = 3;
+
+    private void BackupSettingsForMigration(int fromVersion)
+    {
+        try
+        {
+            FileSafety.RejectLinks(SettingsPath);
+            var backup = SettingsPath + $".schema{Math.Max(0, fromVersion)}.bak";
+            if (!File.Exists(backup)) File.Copy(SettingsPath, backup, overwrite: false);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or UpdaterException) { }
+    }
 
     public static AppSettings Normalize(AppSettings settings)
     {
@@ -109,13 +139,22 @@ public sealed class AppState
             Download = download with
             {
                 Concurrency = Clamp(download.Concurrency, 1, 6, 2),
-                LimitKiBPerSecond = Clamp(download.LimitKiBPerSecond, 0, 1024 * 1024, 0)
+                LimitKiBPerSecond = Clamp(download.LimitKiBPerSecond, 0, 1024 * 1024, 0),
+                MinConcurrency = Clamp(download.MinConcurrency, 1, 6, 1),
+                MaxConcurrency = Clamp(download.MaxConcurrency, 1, 6, 6),
+                RetryAttempts = Clamp(download.RetryAttempts, 1, 4, 3)
             },
             Release = release with
             {
                 Manifest = release.Manifest ?? ReleaseTrust.DefaultManifest,
                 Channel = release.Channel is "stable" or "beta" ? release.Channel : "stable"
-            }
+            },
+            AutomationRules = (settings.AutomationRules ?? []).Select(AutomationRule.Normalize).ToList(),
+            AutomationPermissions = settings.AutomationPermissions ?? new(),
+            NotificationPreferences = NotificationPreferences.Normalize(settings.NotificationPreferences),
+            ConfigurationPreset = ConfigurationPresets.Normalize(settings.ConfigurationPreset),
+            LaunchMode = LaunchModes.Normalize(settings.LaunchMode),
+            CacheRetentionDays = Clamp(settings.CacheRetentionDays, 0, 3650, 0)
         };
     }
 

@@ -23,7 +23,7 @@ public sealed class StartupSafetyTests
     public void VersionIsOneFourZero()
     {
         var props = File.ReadAllText(FindRepo("Directory.Build.props"));
-        Assert.Contains("<Version>1.4.0</Version>", props);
+        Assert.Contains("<Version>1.5.0</Version>", props);
     }
 
     private static string FindApp(string name)

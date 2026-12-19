@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.5.0
+
+- **Intelligent automation and reliability:** rule-based automation with explicit file-change permissions, maintenance scheduler with single missed-job catch-up, Health Center and safe repairs, sync planner, adaptive download concurrency, integrity scan, launch preparation modes, Dashboard recommended actions, configuration presets, local statistics, schema 3 settings migration, and CLI inspection commands (`profiles`, `readiness`, `health`, `jobs`, `cache-stats`, `activity`).
+- Preserved 1.4.0 multi-server tools, shared cache, history honesty labels, and 1.3.1 startup guards.
+
 ## 1.4.0
 
 - **Advanced Server Management & Intelligence:** multi-server favorites/groups/reorder/default, Servers browser with cached status, switch sync preview (no automatic `gameSettings.xml` edits), Mod Library, shared SHA-256 content-addressed cache, named mod collections, Storage page, server history (24h/7d/30d) with honest uptime labels, fingerprint change list, and Dashboard readiness checklist.

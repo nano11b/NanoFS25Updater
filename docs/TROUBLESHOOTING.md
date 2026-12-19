@@ -6,6 +6,8 @@
 | Installed game version differs | The dashboard compares the executable version resource with the version reported by the server. Update the game through its own launcher or platform client. The updater does not install game patches. |
 | Server unreachable | The updater retries a temporary server failure. If the server stays unreachable, it shows the last successful check when one is saved. Reconnect and check again before synchronizing. |
 | Settings could not be read | An unreadable `settings.json` is copied to `settings.json.invalid` and defaults are loaded. Review the saved file if a previous preference is missing. |
+| Health Center reports recovery | Close FS25, open Health Center, and run Recover transaction. See `docs/RECOVERY_GUIDE.md`. |
+| Automation rule stopped | Three consecutive failures disable the rule. Review the failure reason, then re-enable it. File-changing rules also need Automation permissions. |
 | gameSettings.xml missing | Launch FS25 once and close it. Select the user-data profile from Settings. Redirected or OneDrive Documents may be elsewhere. |
 | Mods folder unavailable | Reconnect storage, check folder permissions, or choose the underlying directory if a symbolic link is refused. An active but unavailable override needs correction. |
 | Additional profiles detected | Select the exact user-data folder or gameSettings.xml that FS25 uses. Configure custom profile launch options in your game platform if applicable. |
@@ -17,5 +19,5 @@
 | Need to reverse a replacement | Close the game, open Backups, select a ZIP and choose Restore. |
 | Need help from the admin | Export diagnostics from Help and Support. Review the support file before sharing. |
 
-CLI exits with 0 for completed checks with verified requirements or successful utility commands, 2 for incomplete verification or changed requirements, 1 for operational failures, 64 for invalid options and 130 for cancellation.
+CLI exits with 0 for completed checks with verified requirements or successful utility commands (`profiles`, `jobs`, `cache-stats`, `activity`), 2 for incomplete verification, health attention, or changed requirements, 1 for operational failures, 64 for invalid options and 130 for cancellation.
 

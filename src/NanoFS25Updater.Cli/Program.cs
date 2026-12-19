@@ -5,7 +5,7 @@ using NanoFS25Updater.Infrastructure;
 
 string usage = $"""
     Nano's FS25 Updater {ApplicationUpdates.CurrentVersion}
-    nanofs25updater detect|status|check|sync|verify|launch|diagnostics|server|live-check
+    nanofs25updater detect|status|check|sync|verify|launch|diagnostics|server|live-check|profiles|readiness|health|jobs|cache-stats|activity
       --profile FILE.json          Load a non-secret server profile
       --game-profile DIRECTORY    Select an FS25 user-data directory or gameSettings.xml
       --mods-directory DIRECTORY  Use this explicit local mods folder
@@ -15,8 +15,10 @@ string usage = $"""
       --non-interactive           Suppress interactive prompts
       --no-backup                 Restrict sync to missing files
       --allow-unverified          Explicitly authorize game launch without verified readiness
-      --output FILE.zip           Diagnostic archive destination
+      --authorize-sync            Required with automation or scheduled sync from the CLI
+      --output FILE               Diagnostic archive or sanitized activity report destination
       --sample NAME.zip           Live check of one public ZIP up to 1 MiB
+    Exit codes: 0 success/ready, 1 error, 2 not ready or offline, 64 usage, 130 cancelled.
     """;
 if (args.Length == 0 || args[0] is "--help" or "-h" or "help")
 {
@@ -67,6 +69,63 @@ try
 
     switch (args[0])
     {
+        case "profiles":
+        {
+            var rows = (settings.Profiles ?? [settings.Server]).Select(p => new { p.Id, p.DisplayName, p.Favorite, p.Group, Active = p.Id == settings.ActiveProfileId });
+            Print(rows, string.Join(Environment.NewLine, rows.Select(p => $"{p.Id}\t{p.DisplayName}\t{(p.Active ? "active" : "")}")));
+            return 0;
+        }
+        case "readiness":
+        {
+            RequireProfile(profile);
+            var sync = updater.Sync(settings, profile.ModsDirectory!, installations.FirstOrDefault(), profile);
+            SyncPlan plan;
+            try { plan = await sync.CheckAsync(token); }
+            catch (IOException)
+            {
+                Print(new { ready = false, offline = true }, "Offline · readiness incomplete");
+                return 2;
+            }
+            Print(new { ready = plan.Ready, plan.Required, plan.Compatible, plan.PendingBytes, gameRunning = GameDiscovery.IsRunning() },
+                plan.Ready ? "Ready to play." : "Readiness is incomplete.");
+            return plan.Ready ? 0 : 2;
+        }
+        case "health":
+        {
+            var report = HealthCenter.Evaluate(new HealthSnapshot(
+                true, settings.SchemaVersion >= AppState.CurrentSchemaVersion, installations.Count > 0,
+                profile is { Error: null, ModsDirectory: not null }, profile.Writable, true,
+                false, false, true, true,
+                profile.ModsDirectory is { } mods && File.Exists(SyncPaths.Create(mods, state.DirectoryPath, settings.Server).Transaction),
+                profile.FreeBytes, false, 0, true, null, profile.Error));
+            Print(new { report.Overall, report.IssueCount, Findings = report.Findings },
+                $"{report.Overall} · {report.IssueCount} item(s) need review.");
+            return report.Overall is HealthStatuses.Critical or HealthStatuses.RequiresAttention ? 2 : 0;
+        }
+        case "jobs":
+        {
+            var jobs = await new ScheduledJobStore(state.DirectoryPath).LoadAsync(token);
+            var rules = await new AutomationRuleStore(state.DirectoryPath).LoadAsync(token);
+            Print(new { jobs, rules }, $"{jobs.Count} scheduled job(s), {rules.Count} automation rule(s).");
+            return 0;
+        }
+        case "cache-stats":
+        {
+            var cache = SharedModCache.UnderAppData(state.DirectoryPath);
+            var stats = cache.Stats();
+            var hits = await new CacheHitStore(state.DirectoryPath).ReadAsync(token);
+            Print(new { stats.ObjectCount, stats.TotalBytes, hits.Hits, hits.Misses, hits.BandwidthSavedBytes, hits.HitRateLabel },
+                $"{stats.ObjectCount} object(s) · {ByteFormatter.Format(stats.TotalBytes)} · {hits.HitRateLabel}");
+            return 0;
+        }
+        case "activity":
+        {
+            var output = flags.GetValueOrDefault("--output") ?? $"NanoFS25Updater-activity-{DateTime.Now:yyyyMMdd-HHmmss}.txt";
+            var text = ActivityExport.BuildReport(log.Read().Select(e => (e.Time, e.Category, e.Message)));
+            await File.WriteAllTextAsync(Path.GetFullPath(output), text, token);
+            Print(new { path = Path.GetFullPath(output) }, Path.GetFullPath(output));
+            return 0;
+        }
         case "detect":
             Print(new { installations, profiles, selected = profile, gameRunning = GameDiscovery.IsRunning() },
                 $"Game  {installations.FirstOrDefault()?.Directory ?? "Not detected"}\nPlatform  {installations.FirstOrDefault()?.PlatformName ?? "Not detected"}\nInstalled version  {installations.FirstOrDefault()?.Version ?? "Unavailable"}\nSettings  {profile.SettingsFile}\nMods  {profile.ModsDirectory ?? "Unavailable"}\n{profile.Error}");
@@ -234,7 +293,7 @@ static Dictionary<string, string?> ParseOptions(IEnumerable<string> input)
                 if (!args.MoveNext() || args.Current.StartsWith("--")) throw new ArgumentException("A command option is missing its value.");
                 value = args.Current;
                 break;
-            case "--dry-run": case "--json": case "--verbose": case "--non-interactive": case "--no-backup": case "--allow-unverified":
+            case "--dry-run": case "--json": case "--verbose": case "--non-interactive": case "--no-backup": case "--allow-unverified": case "--authorize-sync":
                 break;
             default:
                 throw new ArgumentException("Unknown command option.");
