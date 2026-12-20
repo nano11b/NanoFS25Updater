@@ -85,6 +85,7 @@ public sealed partial class MainViewModel
         LoadAutomationSettings();
         LoadIntelligenceSettings();
         LoadDiscordSettings();
+        LoadDashboardCardSettings();
         RefreshHolidayLights();
         CachePack = _settings.Download.CachePack;
         PreferIndividual = _settings.Server.PreferIndividual;
@@ -380,7 +381,8 @@ public sealed partial class MainViewModel
             CacheRetentionDays = Number(CacheRetentionDays, 0, 3650, "Cache retention days"),
             NotificationPreferences = NotificationPreferences.Normalize(_settings.NotificationPreferences with { QuietHoursEnabled = QuietHoursEnabled, DiscordEnabled = DiscordWebhookEnabled }),
             Discord = ReadDiscordSettings(),
-            ActiveCommunityId = string.IsNullOrWhiteSpace(SelectedCommunityId) ? _settings.ActiveCommunityId : SelectedCommunityId
+            ActiveCommunityId = string.IsNullOrWhiteSpace(SelectedCommunityId) ? _settings.ActiveCommunityId : SelectedCommunityId,
+            HiddenDashboardCards = ReadHiddenDashboardCards()
         };
         if (!string.IsNullOrWhiteSpace(EnteredWebhook)) DiscordCredentials.SaveWebhook(EnteredWebhook);
         EnteredWebhook = null;
@@ -534,7 +536,7 @@ public sealed partial class MainViewModel
     partial void OnCachePackChanged(bool value) => NoteSettingsEdited();
     partial void OnBackupRetentionDaysChanged(string value) => NoteSettingsEdited();
 
-    public bool ShowHolidayLights => HolidaySeason.LightsActive(HolidayLights, DateTimeOffset.Now);
+    public bool ShowHolidayLights => SafeMode.AllowsHolidayLights(_safeMode, HolidaySeason.LightsActive(HolidayLights, DateTimeOffset.Now));
 
     private void RefreshHolidayLights() => OnPropertyChanged(nameof(ShowHolidayLights));
     partial void OnPreferIndividualChanged(bool value) => NoteSettingsEdited();

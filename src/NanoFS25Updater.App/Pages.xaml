@@ -3,7 +3,10 @@
     <local:NonEmptyVisibilityConverter x:Key="NonEmpty"/>
     <DataTemplate x:Key="DashboardPage"><ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"><StackPanel Margin="24,20,24,25">
     <TextBlock Text="Server status, readiness, and synchronization at a glance." Style="{StaticResource PageDescription}" Margin="0,0,0,12"/>
-    <Border Style="{StaticResource Card}" Margin="0,0,0,12" Padding="14,12">
+    <Border Style="{StaticResource WarningBanner}" Margin="0,0,0,12" Visibility="{Binding SafeModeActive, Converter={StaticResource Visible}}">
+      <TextBlock Text="{Binding SafeModeBanner}" TextWrapping="Wrap"/>
+    </Border>
+    <Border Style="{StaticResource Card}" Margin="0,0,0,12" Padding="14,12" Visibility="{Binding ShowDashboardCommunity, Converter={StaticResource Visible}}">
       <DockPanel>
         <WrapPanel DockPanel.Dock="Right">
           <Button Content="Community Hub" Command="{Binding NavigateCommand}" CommandParameter="Community Hub" Margin="0,0,8,0" Style="{StaticResource Secondary}"/>
@@ -132,6 +135,8 @@
       <TextBlock Text="{Binding ChangeSummary}" Style="{StaticResource Subtle}" Margin="0,7,0,5"/>
       <Grid Margin="0,4,0,4"><Grid.ColumnDefinitions><ColumnDefinition Width="120"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions><TextBlock Text="Pending download" Style="{StaticResource Subtle}" /> <TextBlock Text="{Binding PendingSize}"  Grid.Column="1" FontSize="13" FontWeight="SemiBold"/></Grid>
       <TextBlock Text="{Binding TransferSummary}" Style="{StaticResource Subtle}" Margin="0,5,0,7"/>
+      <TextBlock Text="{Binding DashboardEvents}" Style="{StaticResource Subtle}" TextWrapping="Wrap" Margin="0,0,0,5" Visibility="{Binding ShowDashboardEvents, Converter={StaticResource Visible}}"/>
+      <TextBlock Text="{Binding DashboardStorage}" Style="{StaticResource Subtle}" TextWrapping="Wrap" Margin="0,0,0,5" Visibility="{Binding ShowDashboardStorage, Converter={StaticResource Visible}}"/>
       <ProgressBar Value="{Binding TotalProgress}" IsIndeterminate="{Binding Indeterminate}" Visibility="{Binding ShowTransferProgress, Converter={StaticResource Visible}}"/>
       <ItemsControl ItemsSource="{Binding Attention}" Margin="0,9,0,0"><ItemsControl.ItemTemplate><DataTemplate>
         <DockPanel Margin="0,4"><TextBlock DockPanel.Dock="Right" Text="{Binding State}" Style="{StaticResource Subtle}" Margin="8,0,0,0"/>
@@ -918,6 +923,10 @@
     <TextBlock Text="Privacy and Integrations" Style="{StaticResource Section}" Margin="0,0,0,8"/>
     <TextBlock Text="{Binding PrivacySummary}" Style="{StaticResource Subtle}" TextWrapping="Wrap" Margin="0,0,0,10"/>
     <TextBlock Text="Discord Rich Presence and webhooks stay off until you enable them. No Discord bot or account login is required." Style="{StaticResource Subtle}" TextWrapping="Wrap" Margin="0,0,0,8"/>
+    <CheckBox Content="Hide community card on Dashboard" IsChecked="{Binding HideDashboardCommunity}" Margin="0,0,0,4"/>
+    <CheckBox Content="Hide upcoming events on Dashboard" IsChecked="{Binding HideDashboardEvents}" Margin="0,0,0,4"/>
+    <CheckBox Content="Hide storage summary on Dashboard" IsChecked="{Binding HideDashboardStorage}" Margin="0,0,0,8"/>
+    <TextBlock Text="Restart with --safe-mode to temporarily disable optional integrations, holiday lights, and background automation. Safe mode does not delete settings or change mods." Style="{StaticResource Subtle}" TextWrapping="Wrap" Margin="0,0,0,8"/>
     <CheckBox Content="Enable Discord Rich Presence" IsChecked="{Binding DiscordRichPresenceEnabled}" Margin="0,0,0,8"/>
     <TextBlock Text="Discord application ID" Style="{StaticResource Subtle}" Margin="0,0,0,4"/>
     <TextBox Style="{StaticResource SettingsInput}" Text="{Binding DiscordApplicationId, UpdateSourceTrigger=PropertyChanged}" Width="260" HorizontalAlignment="Left" MaxLength="22" AutomationProperties.Name="Discord application ID"/>
@@ -1215,6 +1224,127 @@
             <TextBlock Text="{Binding Description}" TextWrapping="Wrap" Margin="0,4,0,0"/>
           </StackPanel>
         </DockPanel>
+      </Border>
+    </DataTemplate></ItemsControl.ItemTemplate>
+  </ItemsControl>
+</StackPanel></ScrollViewer></DataTemplate>
+<DataTemplate x:Key="GameLauncherPage"><ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"><StackPanel Margin="24,20,24,25">
+  <TextBlock Text="Prepare and launch Farming Simulator 25 with the existing verified launch modes. The updater does not join multiplayer automatically." Style="{StaticResource PageDescription}" Margin="0,0,0,10"/>
+  <TextBlock Text="{Binding LauncherSummary}" Style="{StaticResource Subtle}" TextWrapping="Wrap" Margin="0,0,0,10"/>
+  <WrapPanel>
+    <ComboBox Width="240" MinHeight="33" ItemsSource="{Binding LaunchModeNames}" SelectedItem="{Binding LaunchMode}" Margin="0,0,8,7" AutomationProperties.Name="Launch mode"/>
+    <Button Content="Launch Farming Simulator 25" Command="{Binding PrepareLaunchCommand}" Margin="0,0,8,7" Style="{StaticResource Primary}" IsEnabled="{Binding SettingsActionsEnabled}"/>
+    <Button Content="Open Dashboard" Command="{Binding NavigateCommand}" CommandParameter="Dashboard" Margin="0,0,8,7" Style="{StaticResource Secondary}"/>
+    <Button Content="Open Mod Library" Command="{Binding NavigateCommand}" CommandParameter="Mod Library" Margin="0,0,8,7" Style="{StaticResource Secondary}"/>
+  </WrapPanel>
+  <TextBlock Text="{Binding GameVersionNote}" TextWrapping="Wrap" Margin="0,8,0,0"/>
+</StackPanel></ScrollViewer></DataTemplate>
+<DataTemplate x:Key="CompatibilityPage"><ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"><StackPanel Margin="24,20,24,25">
+  <TextBlock Text="Static checks from local archives, declared dependencies, and the current server list. Script conflicts are not detected." Style="{StaticResource PageDescription}" Margin="0,0,0,10"/>
+  <TextBlock Text="{Binding CompatibilitySummary}" Style="{StaticResource Subtle}" Margin="0,0,0,10"/>
+  <Button Content="Refresh compatibility" Command="{Binding RefreshCompatibilityCommand}" HorizontalAlignment="Left" Margin="0,0,0,10" Style="{StaticResource Secondary}"/>
+  <Border Style="{StaticResource EmptyState}" Visibility="{Binding CompatibilityEmpty, Converter={StaticResource Visible}}">
+    <StackPanel>
+      <TextBlock Text="No compatibility findings" Style="{StaticResource EmptyStateTitle}"/>
+      <TextBlock Text="Check the server or scan local mods, then refresh this page." Style="{StaticResource Subtle}" Margin="0,4,0,0"/>
+    </StackPanel>
+  </Border>
+  <DataGrid ItemsSource="{Binding CompatibilityFindings}" AutoGenerateColumns="False" IsReadOnly="True" HeadersVisibility="Column" CanUserAddRows="False" AutomationProperties.Name="Compatibility findings">
+    <DataGrid.Columns>
+      <DataGridTextColumn Header="Kind" Binding="{Binding Kind}" Width="100"/>
+      <DataGridTextColumn Header="Severity" Binding="{Binding Severity}" Width="140"/>
+      <DataGridTextColumn Header="File" Binding="{Binding FileName}" Width="*"/>
+      <DataGridTextColumn Header="Finding" Binding="{Binding Title}" Width="*"/>
+      <DataGridTextColumn Header="Detail" Binding="{Binding Detail}" Width="2*"/>
+    </DataGrid.Columns>
+  </DataGrid>
+</StackPanel></ScrollViewer></DataTemplate>
+<DataTemplate x:Key="ModInspectorPage"><ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"><StackPanel Margin="24,20,24,25">
+  <TextBlock Text="Read-only inspection of a local ZIP. Archives are not extracted, executed, or rewritten." Style="{StaticResource PageDescription}" Margin="0,0,0,10"/>
+  <Button Content="Choose archive" Command="{Binding InspectSelectedArchiveCommand}" HorizontalAlignment="Left" Margin="0,0,0,10" Style="{StaticResource Primary}"/>
+  <TextBlock Text="{Binding InspectorSummary}" Style="{StaticResource Subtle}" TextWrapping="Wrap" Margin="0,0,0,10"/>
+  <Border Style="{StaticResource Card}" Padding="14,12" Margin="0,0,0,12">
+    <StackPanel>
+      <TextBlock Text="{Binding InspectorTitle}" FontWeight="SemiBold"/>
+      <TextBlock Text="{Binding InspectorPath}" Style="{StaticResource Subtle}" TextWrapping="Wrap"/>
+      <TextBlock Text="{Binding InspectorVersion}" Margin="0,6,0,0"/>
+      <TextBlock Text="{Binding InspectorAuthor}" Style="{StaticResource Subtle}"/>
+      <TextBlock Text="{Binding InspectorChecksum}" Style="{StaticResource Subtle}" TextWrapping="Wrap"/>
+      <TextBlock Text="{Binding InspectorDependencies}" TextWrapping="Wrap" Margin="0,6,0,0"/>
+    </StackPanel>
+  </Border>
+  <DataGrid ItemsSource="{Binding InspectorFindings}" AutoGenerateColumns="False" IsReadOnly="True" HeadersVisibility="Column" CanUserAddRows="False" AutomationProperties.Name="Inspector findings">
+    <DataGrid.Columns>
+      <DataGridTextColumn Header="Status" Binding="{Binding Severity}" Width="140"/>
+      <DataGridTextColumn Header="Finding" Binding="{Binding Title}" Width="*"/>
+      <DataGridTextColumn Header="Detail" Binding="{Binding Detail}" Width="2*"/>
+    </DataGrid.Columns>
+  </DataGrid>
+</StackPanel></ScrollViewer></DataTemplate>
+<DataTemplate x:Key="GameLogAnalyzerPage"><DockPanel Margin="24,20,24,25">
+  <StackPanel DockPanel.Dock="Top">
+    <TextBlock Text="Supported FS25 log patterns. Game-reported lines stay distinct from application notes. Logs are never uploaded." Style="{StaticResource PageDescription}" Margin="0,0,0,10"/>
+    <TextBlock Text="{Binding GameLogSummary}" Style="{StaticResource Subtle}" TextWrapping="Wrap" Margin="0,0,0,8"/>
+    <TextBlock Text="{Binding GameLogPath}" Style="{StaticResource Subtle}" TextWrapping="Wrap" Margin="0,0,0,8"/>
+    <WrapPanel>
+      <Button Content="Locate log" Command="{Binding LocateGameLogCommand}" Margin="0,0,8,7" Style="{StaticResource Secondary}"/>
+      <Button Content="Choose file" Command="{Binding ChooseGameLogCommand}" Margin="0,0,8,7" Style="{StaticResource Secondary}"/>
+      <Button Content="Analyze" Command="{Binding AnalyzeGameLogCommand}" Margin="0,0,8,7" Style="{StaticResource Primary}"/>
+      <TextBox Width="180" Style="{StaticResource SearchField}" Text="{Binding GameLogSearch, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Search log findings" Margin="0,0,8,7"/>
+      <ComboBox Width="120" ItemsSource="{Binding GameLogSeverities}" SelectedItem="{Binding GameLogSeverity}" Margin="0,0,8,7"/>
+      <TextBox Width="160" Style="{StaticResource SearchField}" Text="{Binding GameLogModFilter, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Filter by mod" Margin="0,0,8,7"/>
+      <Button Content="Filter" Command="{Binding FilterGameLogCommand}" Margin="0,0,8,7"/>
+      <Button Content="Export sanitized report" Command="{Binding ExportGameLogCommand}" Margin="0,0,8,7"/>
+    </WrapPanel>
+    <Border Style="{StaticResource EmptyState}" Margin="0,8,0,10" Visibility="{Binding GameLogEmpty, Converter={StaticResource Visible}}">
+      <StackPanel>
+        <TextBlock Text="No supported findings" Style="{StaticResource EmptyStateTitle}"/>
+        <TextBlock Text="Locate the FS25 log or choose a file, then analyze it." Style="{StaticResource Subtle}" Margin="0,4,0,0"/>
+      </StackPanel>
+    </Border>
+  </StackPanel>
+  <DataGrid ItemsSource="{Binding GameLogEntries}" AutoGenerateColumns="False" IsReadOnly="True" HeadersVisibility="Column" CanUserAddRows="False" AutomationProperties.Name="Game log findings">
+    <DataGrid.Columns>
+      <DataGridTextColumn Header="Line" Binding="{Binding LineNumber}" Width="70"/>
+      <DataGridTextColumn Header="Severity" Binding="{Binding Severity}" Width="90"/>
+      <DataGridTextColumn Header="Category" Binding="{Binding Category}" Width="140"/>
+      <DataGridTextColumn Header="Message" Binding="{Binding Message}" Width="2*"/>
+    </DataGrid.Columns>
+  </DataGrid>
+</DockPanel></DataTemplate>
+<DataTemplate x:Key="ServerComparisonPage"><ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"><StackPanel Margin="24,20,24,25">
+  <TextBlock Text="Compare two configured servers from cached snapshots. Missing caches stay labeled unknown." Style="{StaticResource PageDescription}" Margin="0,0,0,10"/>
+  <WrapPanel Margin="0,0,0,10">
+    <ComboBox Width="240" ItemsSource="{Binding ComparisonProfileNames}" SelectedItem="{Binding ComparisonLeft}" Margin="0,0,8,7" AutomationProperties.Name="Left server"/>
+    <ComboBox Width="240" ItemsSource="{Binding ComparisonProfileNames}" SelectedItem="{Binding ComparisonRight}" Margin="0,0,8,7" AutomationProperties.Name="Right server"/>
+    <Button Content="Compare" Command="{Binding CompareServersCommand}" Style="{StaticResource Primary}" Margin="0,0,8,7"/>
+  </WrapPanel>
+  <TextBlock Text="{Binding ComparisonSummary}" Style="{StaticResource Subtle}" TextWrapping="Wrap" Margin="0,0,0,6"/>
+  <TextBlock Text="{Binding ComparisonShared}" Style="{StaticResource Subtle}" Margin="0,0,0,10"/>
+  <DataGrid ItemsSource="{Binding ServerComparisonRows}" AutoGenerateColumns="False" IsReadOnly="True" HeadersVisibility="Column" CanUserAddRows="False" AutomationProperties.Name="Server comparison">
+    <DataGrid.Columns>
+      <DataGridTextColumn Header="Field" Binding="{Binding Field}" Width="140"/>
+      <DataGridTextColumn Header="Left" Binding="{Binding Left}" Width="*"/>
+      <DataGridTextColumn Header="Right" Binding="{Binding Right}" Width="*"/>
+    </DataGrid.Columns>
+  </DataGrid>
+</StackPanel></ScrollViewer></DataTemplate>
+<DataTemplate x:Key="RecoveryCenterPage"><ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"><StackPanel Margin="24,20,24,25">
+  <TextBlock Text="Pending journals, restore points, and backup integrity. Mod ZIP backups are not savegame backups." Style="{StaticResource PageDescription}" Margin="0,0,0,10"/>
+  <TextBlock Text="{Binding RecoverySummary}" Style="{StaticResource Subtle}" TextWrapping="Wrap" Margin="0,0,0,10"/>
+  <WrapPanel Margin="0,0,0,10">
+    <Button Content="Refresh" Command="{Binding RefreshRecoveryCommand}" Margin="0,0,8,7" Style="{StaticResource Secondary}"/>
+    <Button Content="Open Backups" Command="{Binding NavigateCommand}" CommandParameter="Backups" Margin="0,0,8,7"/>
+    <Button Content="Open Health Center" Command="{Binding NavigateCommand}" CommandParameter="Health Center" Margin="0,0,8,7"/>
+  </WrapPanel>
+  <ItemsControl ItemsSource="{Binding RecoveryItems}">
+    <ItemsControl.ItemTemplate><DataTemplate>
+      <Border Style="{StaticResource Card}" Margin="0,0,0,8" Padding="12,10">
+        <StackPanel>
+          <TextBlock Text="{Binding Title}" FontWeight="SemiBold"/>
+          <TextBlock Text="{Binding Status}" Style="{StaticResource Subtle}"/>
+          <TextBlock Text="{Binding Detail}" TextWrapping="Wrap" Margin="0,4,0,0"/>
+        </StackPanel>
       </Border>
     </DataTemplate></ItemsControl.ItemTemplate>
   </ItemsControl>

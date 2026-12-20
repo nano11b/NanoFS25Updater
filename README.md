@@ -1,8 +1,8 @@
 # Nano’s Easy Updater for FS25 Servers
 
-Seven Labs · 1.6.0 · Windows x64
+Seven Labs · 2.0.0 · Windows x64
 
-Nano’s FS25 Updater prepares your installed game to join a dedicated Farming Simulator 25 server. It locates the active mods directory, compares the server’s active list to local ZIPs, downloads required files, verifies their original bytes, and backs up replaced archives. The default profile is **Impulse101 - NYC**. Version 1.6.0 adds an optional Community Hub, shareable profiles, announcements, events, and opt-in Discord notifications — see [`docs/RELEASE_NOTES_1.6.0.md`](docs/RELEASE_NOTES_1.6.0.md) and [`docs/DEVELOPMENT_REPORT_1.6.0.md`](docs/DEVELOPMENT_REPORT_1.6.0.md). This branch is a development build and is not a published release.
+Nano’s FS25 Updater prepares your installed game to join a dedicated Farming Simulator 25 server. It locates the active mods directory, compares the server’s active list to local ZIPs, downloads required files, verifies their original bytes, and backs up replaced archives. The default profile is **Impulse101 - NYC**. Version 2.0.0 consolidates the 1.6.0 community layer and adds compatibility analysis, a mod inspector, a game log analyzer, server comparison, a Recovery Center, and safe mode — see [`docs/RELEASE_NOTES_2.0.0.md`](docs/RELEASE_NOTES_2.0.0.md) and [`docs/DEVELOPMENT_REPORT_2.0.0.md`](docs/DEVELOPMENT_REPORT_2.0.0.md). This branch is a development build and is not a published release.
 
 The updater changes mod archives and, when you approve it, the active mods directory in `gameSettings.xml`. It does not update the game itself or replace the platform launcher’s own update process.
 
@@ -30,7 +30,7 @@ dotnet test tests/NanoFS25Updater.UnitTests/NanoFS25Updater.UnitTests.csproj -c 
 dotnet test tests/NanoFS25Updater.IntegrationTests/NanoFS25Updater.IntegrationTests.csproj -c Release
 ```
 
-The release script also needs an installed Inno Setup compiler. The two release packages and digest file are placed in `artifacts/v1.6.0`.
+The release script also needs an installed Inno Setup compiler. The two release packages and digest file are placed in `artifacts/v2.0.0`.
 
 Application updates default to the Seven Labs update server at [updates.seven-labs.com](https://updates.seven-labs.com). See [update-server/](update-server/) and the [release process](docs/RELEASE_PROCESS.md).
 

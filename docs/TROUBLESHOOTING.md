@@ -21,6 +21,8 @@
 | Game still reports missing mods | Check that FS25 and the updater use the same profile. Check the mod version, local game version, DLC, and server browser filters. |
 | Need to reverse a replacement | Close the game, open Backups, select a ZIP and choose Restore. |
 | Need help from the admin | Export diagnostics from Help and Support. Review the support file before sharing. |
+| Optional features misbehave after an upgrade | Restart the desktop app with `--safe-mode`. Settings and mods stay in place. Diagnostics remain available. |
+| Game log findings look incomplete | The analyzer only reports supported patterns. Absence of findings is not proof that the game session was healthy. |
 
-CLI exits with 0 for completed checks with verified requirements or successful utility commands (`profiles`, `jobs`, `cache-stats`, `activity`, `communities`, `announcements`, `events`), 2 for incomplete verification, health attention, or changed requirements, 1 for operational failures, 64 for invalid options and 130 for cancellation.
+CLI exits with 0 for completed checks with verified requirements or successful utility commands (`profiles`, `jobs`, `cache-stats`, `activity`, `communities`, `announcements`, `events`, `inspect`, `logs`, `compare`, `recovery`, `compatibility`), 2 for incomplete verification, health attention, or changed requirements, 1 for operational failures, 64 for invalid options and 130 for cancellation.
 

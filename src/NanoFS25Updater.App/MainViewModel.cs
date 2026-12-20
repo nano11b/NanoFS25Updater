@@ -92,12 +92,14 @@ public sealed partial class MainViewModel : ObservableObject
     public string? EnteredCode { private get; set; }
     public IReadOnlyList<Navigation> NavigationItems { get; } =
     [
-        new("Dashboard", "\uE80F", "Overview"),
-        new("Servers", "\uE8F1", "Overview"),
-        new("Server", "\uE968", "Overview"),
-        new("Health Center", "\uE95E", "Overview"),
+        new("Dashboard", "\uE80F", "Home"),
+        new("Game Launcher", "\uE7FC", "Home"),
+        new("Servers", "\uE8F1", "Servers"),
+        new("Server", "\uE968", "Servers"),
+        new("Server Comparison", "\uE8AB", "Servers"),
         new("Mod Manager", "\uE8A9", "Mods"),
         new("Mod Library", "\uE8CE", "Mods"),
+        new("Compatibility", "\uE9D5", "Mods"),
         new("Downloads", "\uE896", "Mods"),
         new("Community Hub", "\uE716", "Community"),
         new("Announcements", "\uE789", "Community"),
@@ -105,7 +107,11 @@ public sealed partial class MainViewModel : ObservableObject
         new("Automation", "\uE945", "Automation"),
         new("Scheduler", "\uE787", "Automation"),
         new("Notifications", "\uEA8F", "Automation"),
+        new("Game Log Analyzer", "\uE9F9", "Tools"),
+        new("Mod Inspector", "\uE721", "Tools"),
+        new("Health Center", "\uE95E", "Tools"),
         new("Backups", "\uE8B7", "Management"),
+        new("Recovery Center", "\uE777", "Management"),
         new("Storage", "\uEDA2", "Management"),
         new("Activity", "\uE823", "Management"),
         new("Statistics", "\uE9D2", "Management"),
@@ -115,11 +121,15 @@ public sealed partial class MainViewModel : ObservableObject
     ];
     public IReadOnlyList<NavigationGroup> NavigationGroups { get; } =
     [
-        new("Overview", [
-            new("Dashboard", "\uE80F", "Overview"), new("Servers", "\uE8F1", "Overview"),
-            new("Server", "\uE968", "Overview"), new("Health Center", "\uE95E", "Overview")
+        new("Home", [new("Dashboard", "\uE80F", "Home"), new("Game Launcher", "\uE7FC", "Home")]),
+        new("Servers", [
+            new("Servers", "\uE8F1", "Servers"), new("Server", "\uE968", "Servers"),
+            new("Server Comparison", "\uE8AB", "Servers")
         ]),
-        new("Mods", [new("Mod Manager", "\uE8A9", "Mods"), new("Mod Library", "\uE8CE", "Mods"), new("Downloads", "\uE896", "Mods")]),
+        new("Mods", [
+            new("Mod Manager", "\uE8A9", "Mods"), new("Mod Library", "\uE8CE", "Mods"),
+            new("Compatibility", "\uE9D5", "Mods"), new("Downloads", "\uE896", "Mods")
+        ]),
         new("Community", [
             new("Community Hub", "\uE716", "Community"), new("Announcements", "\uE789", "Community"),
             new("Events", "\uE787", "Community")
@@ -128,9 +138,14 @@ public sealed partial class MainViewModel : ObservableObject
             new("Automation", "\uE945", "Automation"), new("Scheduler", "\uE787", "Automation"),
             new("Notifications", "\uEA8F", "Automation")
         ]),
+        new("Tools", [
+            new("Game Log Analyzer", "\uE9F9", "Tools"), new("Mod Inspector", "\uE721", "Tools"),
+            new("Health Center", "\uE95E", "Tools")
+        ]),
         new("Management", [
-            new("Backups", "\uE8B7", "Management"), new("Storage", "\uEDA2", "Management"),
-            new("Activity", "\uE823", "Management"), new("Statistics", "\uE9D2", "Management")
+            new("Backups", "\uE8B7", "Management"), new("Recovery Center", "\uE777", "Management"),
+            new("Storage", "\uEDA2", "Management"), new("Activity", "\uE823", "Management"),
+            new("Statistics", "\uE9D2", "Management")
         ]),
         new("Application", [
             new("Settings", "\uE713", "Application"), new("Help and Support", "\uE897", "Application"),
@@ -282,7 +297,10 @@ public sealed partial class MainViewModel : ObservableObject
         {
             _settings = await _state.LoadAsync();
             _log.Write("startup", "Settings loaded.");
+            ApplySafeMode(SafeMode.Detect(Environment.GetCommandLineArgs()));
             LoadSettings();
+            LoadDashboardCardSettings();
+            if (SafeModeActive) ShowBanner("Safe mode", SafeModeBanner, "Warning");
             _log.Write("startup", $"Theme initialized ({Theme}).");
             await DetectAsync(false);
             _log.Write("startup", "Game and profile detection finished.");
@@ -291,12 +309,13 @@ public sealed partial class MainViewModel : ObservableObject
             await RefreshAutomationAsync();
             await RefreshSchedulerAsync();
             await RefreshHealthAsync();
-            await LoadCommunityAsync();
+            if (SafeMode.AllowsCommunityRefresh(_safeMode)) await LoadCommunityAsync();
+            else CommunityStatus = "Community refresh is paused while safe mode is active.";
             _previous = await ReadPreviousManifestAsync();
             if (!_settings.SetupComplete) { Navigate("Setup"); Message = "Follow setup to locate FS25 and connect to your server."; }
             else if (_settings.AutoCheck && HasFeedAccess()) await CheckAsync();
             if (_settings.Release is { AutoCheck: true, Manifest: not null }) await CheckApplicationUpdateAsync(false);
-            if (!_startupAutomationRan)
+            if (!_startupAutomationRan && SafeMode.AllowsBackgroundAutomation(_safeMode))
             {
                 _startupAutomationRan = true;
                 await RunAutomationTriggerAsync(AutomationTriggers.Startup);
@@ -342,7 +361,11 @@ public sealed partial class MainViewModel : ObservableObject
         if (next == "Mod Library") _ = RefreshModLibraryAsync();
         if (next == "Storage") RefreshStorage();
         if (next == "Notifications") _ = RefreshNotificationCenterAsync();
-        if (next == "Dashboard") { RefreshReadinessChecklist(); RefreshDashboardIntelligence(); }
+        if (next == "Dashboard") { RefreshReadinessChecklist(); RefreshDashboardIntelligence(); RefreshDashboardCompanion(); }
+        if (next == "Game Launcher") RefreshDashboardCompanion();
+        if (next == "Compatibility") _ = RefreshCompatibilityAsync();
+        if (next == "Server Comparison") _ = CompareServersAsync();
+        if (next == "Recovery Center") _ = RefreshRecoveryAsync();
         if (next == "Backups" && !Busy) _ = LoadBackupsAsync();
         if (next == "Health Center") _ = RefreshHealthAsync();
         if (next == "Automation") _ = RefreshAutomationAsync();
@@ -656,7 +679,7 @@ public sealed partial class MainViewModel : ObservableObject
         bool gameRunning = GameDiscovery.IsRunning();
         if (_wasGameRunning && !gameRunning) _ = RunAutomationTriggerAsync(AutomationTriggers.GameClosed);
         _wasGameRunning = gameRunning;
-        if (_settings.SetupComplete && !Busy)
+        if (_settings.SetupComplete && !Busy && SafeMode.AllowsBackgroundAutomation(_safeMode))
         {
             try { await RunDueScheduledJobsAsync(); }
             catch (Exception ex) { Fail(ex, "A scheduled job could not finish."); }

@@ -18,7 +18,10 @@ The updater runs as the current Windows user. It requires write access only to t
 - Server history, the in-app notification center, automation history, and local analytics are local files under app data. They do not leave the machine unless you enable an optional Discord webhook.
 - Community packages and announcement feeds are untrusted input. HTML is sanitized to text, package size and schema are limited, and imported profiles never start downloads or change game settings.
 - Discord webhook URLs are stored with Windows DPAPI and omitted from logs, diagnostics, and exports. Rich Presence stays off until enabled and never includes credentials or local paths.
-- Settings schema upgrades copy the previous `settings.json` to a `.bak` file before writing schema 4.
+- Settings schema upgrades copy the previous `settings.json` to a `.bak` file before writing schema 5.
+- Mod Inspector and Compatibility read ZIP metadata only. Lua files are listed and never executed. Game logs stay local; exported reports redact paths and URLs.
+- Safe mode is process-local. It does not delete settings or modify mods folders.
+- Shared-cache cleanup preview refuses to treat a missing or unreadable index as permission to delete objects.
 
 ## Application updates
 

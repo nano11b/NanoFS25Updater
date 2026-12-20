@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.0.0
+
+- **Next-Generation FS25 Companion Platform:** Game Launcher page, Compatibility analysis from declared `modDesc.xml` metadata, read-only Mod Inspector, Game Log Analyzer, server comparison from cached snapshots, Recovery Center, reference-aware storage cleanup preview, and `--safe-mode` startup isolation.
+- Navigation regrouped into Home, Servers, Mods, Community, Automation, Tools, Management, and Application. Optional Dashboard cards can be hidden in Settings.
+- Settings schema 5 migration with a recoverable backup of the previous `settings.json`. CLI adds `inspect`, `logs`, `compare`, `recovery`, and `compatibility`.
+- Preserved 1.6.0 community integration, GIANTS hash, SHA-256, DPAPI, and ReleaseTrust verification.
+
 ## 1.6.0
 
 - **Community Integration & Connectivity:** optional Community Hub with Impulse 101 as the featured default, local community profiles, announcements from authorized JSON/RSS feeds, a local event calendar, a local server directory, shareable `.nanofs25server` / `.nanofs25community` packages, multiplayer preparation summaries, and a Privacy and Integrations settings section.

@@ -64,7 +64,11 @@ public sealed partial class MainViewModel
             RecentCriticalErrors: errors,
             BackgroundHealthy: !_failed,
             SettingsError: null,
-            ModsError: _profile?.Error);
+            ModsError: _profile?.Error,
+            SafeModeActive: SafeModeActive,
+            IntegrationStatus: SafeModeActive ? null : CommunityStatus,
+            CommunityConfigured: !string.IsNullOrWhiteSpace(SelectedCommunityId),
+            DiscordCredentialPresent: DiscordCredentials.HasWebhook);
         var report = HealthCenter.Evaluate(snapshot);
         HealthFindings.Clear();
         foreach (var finding in report.Findings) HealthFindings.Add(finding);

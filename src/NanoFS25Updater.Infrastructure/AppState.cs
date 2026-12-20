@@ -51,6 +51,8 @@ public sealed record AppSettings
     /// <summary>Active community profile id. Community records themselves live under app-data/community.</summary>
     public string ActiveCommunityId { get; init; } = "impulse101";
     public DiscordIntegrationSettings Discord { get; init; } = new();
+    /// <summary>Dashboard cards the user has hidden. Empty keeps the conservative default layout.</summary>
+    public IReadOnlyList<string>? HiddenDashboardCards { get; init; }
 }
 
 public sealed class AppState
@@ -89,8 +91,8 @@ public sealed class AppState
         }
     }
 
-    /// <summary>1 = multi-profile; 2 = favorites/groups; 3 = automation, health, and notification preferences; 4 = community and optional Discord.</summary>
-    public const int CurrentSchemaVersion = 4;
+    /// <summary>1 = multi-profile; 2 = favorites/groups; 3 = automation, health, and notification preferences; 4 = community and optional Discord; 5 = dashboard card visibility.</summary>
+    public const int CurrentSchemaVersion = 5;
 
     private void BackupSettingsForMigration(int fromVersion)
     {
@@ -159,7 +161,8 @@ public sealed class AppState
             LaunchMode = LaunchModes.Normalize(settings.LaunchMode),
             CacheRetentionDays = Clamp(settings.CacheRetentionDays, 0, 3650, 0),
             ActiveCommunityId = string.IsNullOrWhiteSpace(settings.ActiveCommunityId) ? "impulse101" : CommunityProfiles.SanitizeId(settings.ActiveCommunityId),
-            Discord = DiscordIntegrationSettings.Normalize(settings.Discord)
+            Discord = DiscordIntegrationSettings.Normalize(settings.Discord),
+            HiddenDashboardCards = DashboardCards.NormalizeHidden(settings.HiddenDashboardCards)
         };
     }
 
